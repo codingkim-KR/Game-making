@@ -27,11 +27,21 @@ A.init = function () {
   A.analyser = A.ctx.createAnalyser(); A.analyser.fftSize = 1024; A.analyser.smoothingTimeConstant = 0.78;
   A.filter.connect(A.analyser);
   A.sfxBus = A.ctx.createGain(); A.sfxBus.gain.value = A.vol.sfx; A.sfxBus.connect(A.master);
+  // Browsers only let sound start inside a real user gesture: on phones that is the end of a tap (touchend / pointerup),
+  // not its start, so listen for both. A one-sample silent sound inside the gesture finishes the unlock on iOS.
   const unlock = () => {
-    if (A.ctx.state !== 'running') A.ctx.resume();
+    if (A.ctx.state !== 'running' && !document.hidden) { const p = A.ctx.resume(); if (p && p.catch) p.catch(() => {}); }
+    if (!A.primed) {
+      try { const s = A.ctx.createBufferSource(); s.buffer = A.ctx.createBuffer(1, 1, 22050); s.connect(A.ctx.destination); s.start(0); A.primed = true; } catch (e) {}
+    }
     A.unlocked = true;
   };
-  ['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, unlock, { passive: true }));
+  ['pointerdown', 'pointerup', 'keydown', 'touchstart', 'touchend', 'click'].forEach(ev => window.addEventListener(ev, unlock, { passive: true }));
+  // music stops while the tab or app is in the background and picks up where it left off on return
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (A.ctx.state === 'running') { A.ctx.suspend(); A.bgSuspended = true; } }
+    else if (A.bgSuspended) { A.bgSuspended = false; const p = A.ctx.resume(); if (p && p.catch) p.catch(() => {}); }
+  });
 };
 
 A.setVolume = function (kind, v) {

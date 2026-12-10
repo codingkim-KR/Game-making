@@ -605,7 +605,13 @@ class World extends Phaser.Scene {
       }
     };
     if (this.ui.ready) onUi(); else this.ui.events.once('uiready', onUi);
-    this.events.on('shutdown', () => { this.ui.detach(this); });
+    // leaving the tab or app mid-room opens the pause menu, so coming back is never a surprise
+    const onHidden = () => {
+      if (this.cutscene || this.transitioning || this.bot || !this.uiReady || this.ui.busy() || (this.sim && this.sim.caught)) return;
+      this.ui.openPause();
+    };
+    this.game.events.on('hidden', onHidden);
+    this.events.once('shutdown', () => { this.ui.detach(this); this.game.events.off('hidden', onHidden); });
   }
 
   // ---------------------------------------------------------------- object sprites
