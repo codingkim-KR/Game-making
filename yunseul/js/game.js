@@ -664,7 +664,11 @@ class World extends Phaser.Scene {
       // a boss's after-scene that was cut short (the tab closed mid-scene) plays on the way back in,
       // so a memory is never lost and the finale always reaches the ending
       const ss = ST.ROOM_SOLVE[id];
-      if (ss && !this.replay && G.save.solved[id] && !(ss === 'finale' ? G.save.flags.ended : G.save.seen[ss])) this.time.delayedCall(900, () => this.runStory(ss));
+      if (ss && !this.replay && G.save.solved[id] && !(ss === 'finale' ? G.save.flags.ended : G.save.seen[ss])) {
+        // the owl is still perched, awake, so it can speak and then fly off as the scene says
+        if (this.bossV && this.bossV.kind === 'owl') this.bossV.body.setVisible(true).clearTint().setFrame('owl_idle');
+        this.time.delayedCall(900, () => this.runStory(ss));
+      }
     };
     if (this.ui.ready) onUi(); else this.ui.events.once('uiready', onUi);
     // leaving the tab or app mid-room opens the pause menu, so coming back is never a surprise
