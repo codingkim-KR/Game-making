@@ -139,7 +139,9 @@ class Title extends Phaser.Scene {
   constructor() { super('Title'); }
   create() {
     this.cameras.main.fadeIn(900, 8, 8, 16);
-    this.add.image(0, 0, 'title_night').setOrigin(0).setScale(2);
+    let ended = false;
+    try { ended = !!(JSON.parse(localStorage.getItem(SAVE_KEY) || '{}').flags || {}).ended; } catch (e) {}
+    this.add.image(0, 0, ended ? 'title_dawn' : 'title_night').setOrigin(0).setScale(2);
     // sparkles on the moon path (윤슬)
     this.sparks = [];
     for (let i = 0; i < 70; i++) {
@@ -226,6 +228,88 @@ class Title extends Phaser.Scene {
   }
 }
 
+
+// ================================================================== Ending (narration, credits, the spring letter)
+class Ending extends Phaser.Scene {
+  constructor() { super('Ending'); }
+  create() {
+    const cam = this.cameras.main;
+    cam.fadeIn(2400, 255, 248, 232);
+    this.bg = this.add.image(0, 0, 'title_dawn').setOrigin(0).setScale(2);
+    this.sparks = [];
+    for (let i = 0; i < 90; i++) {
+      const y = 112 + Math.pow(Math.random(), 1.4) * 66;
+      const spread = 8 + (y - 112) * 1.1;
+      const x = 120 + (Math.random() - 0.5) * 2 * spread;
+      const sp = this.add.image(x * 2, y * 2, 'atlas', Math.random() < 0.35 ? 'p_spark' : 'p_dot').setBlendMode(ADD).setScale(2).setAlpha(0).setTint(Math.random() < 0.6 ? 0xfff6c0 : 0xffffff);
+      this.sparks.push({ s: sp, ph: Math.random() * 6.28, sp: 0.6 + Math.random() * 1.8 });
+    }
+    this.band = this.add.rectangle(320, 318, 640, 84, 0x14101e, 0.55).setAlpha(0);
+    this.line = txt(this, 320, 318, '', 'g11', { origin: [0.5, 0.5], tint: 0xfdf3d0, center: true });
+    this.line.setLineSpacing(6);
+    this.inp = new Input(this);
+    this.t = 0;
+    AU.music('ending', { fade: 0.5, fadeIn: 3 });
+    this.run();
+  }
+  wait(ms) { return new Promise(r => this.time.delayedCall(ms, r)); }
+  fadeTo(obj, a, ms) { return new Promise(r => this.tweens.add({ targets: obj, alpha: a, duration: ms, onComplete: r })); }
+  async run() {
+    await this.wait(2600);
+    this.fadeTo(this.band, 1, 800);
+    for (const ln of ST.ENDING) {
+      this.line.setText(ln).setAlpha(0);
+      await this.fadeTo(this.line, 1, 900);
+      await this.wait(2600 + ln.length * 40);
+      await this.fadeTo(this.line, 0, 700);
+    }
+    await this.fadeTo(this.band, 0, 800);
+    // credits roll
+    const roll = this.add.container(0, 380);
+    let y = 0;
+    for (const [role, name] of ST.CREDITS) {
+      if (role) { roll.add(txt(this, 320, y, role, role === ST.CREDITS[0][0] ? 'g11b' : 'g9', { origin: [0.5, 0.5], tint: role === ST.CREDITS[0][0] ? 0xfdf3d0 : 0x9babb2 })); y += 18; }
+      if (name) { roll.add(txt(this, 320, y, name, 'g11', { origin: [0.5, 0.5], tint: 0xffffff })); y += 34; }
+      else y += 16;
+    }
+    const shade = this.add.rectangle(320, 180, 640, 360, 0x14101e, 1).setDepth(1).setAlpha(0);
+    roll.setDepth(2);
+    this.tweens.add({ targets: shade, alpha: 0.5, duration: 1200 });
+    await new Promise(r => this.tweens.add({ targets: roll, y: -y - 20, duration: (y + 400) * 22, ease: 'Linear', onComplete: r }));
+    // the spring letter
+    this.tweens.add({ targets: shade, alpha: 0.25, duration: 900 });
+    const paper = this.add.container(0, 0).setDepth(3).setAlpha(0);
+    paper.add(this.add.rectangle(326, 190, 330, 270, 0x14101e, 0.45));
+    paper.add(this.add.rectangle(320, 184, 330, 270, 0xf4e6c8, 1).setStrokeStyle(2, 0xc8a878));
+    paper.add(this.add.rectangle(320, 184, 314, 254, 0xf8eed8, 1));
+    for (let k = 0; k < 9; k++) paper.add(this.add.rectangle(320, 84 + k * 24, 290, 1, 0xd8c4a0, 0.8));
+    const letter = txt(this, 180, 66, '', 'g11', { tint: 0x3e3546, shadow: false }).setDepth(4);
+    letter.setLineSpacing(8);
+    const season = txt(this, 320, 34, '— 봄 —', 'g11', { origin: [0.5, 0.5], tint: 0xfdf3d0 }).setAlpha(0).setDepth(4);
+    await this.fadeTo(paper, 1, 900);
+    this.fadeTo(season, 1, 900);
+    const full = ST.LETTER;
+    for (let i = 1; i <= full.length; i++) { letter.setText(full.slice(0, i)); if (full[i - 1] !== ' ' && full[i - 1] !== '\n' && i % 2) AU.blip(420); await this.wait(full[i - 1] === '\n' ? 260 : 55); }
+    await this.wait(3500);
+    const sv = G.save || {};
+    const stats = txt(this, 320, 344, `되감기 ${sv.rewinds || 0}번 · 다시 시작 ${sv.deaths || 0}번`, 'g9', { origin: [0.5, 0.5], tint: 0xfdf3d0 }).setAlpha(0).setDepth(4);
+    const end = txt(this, 320, 330, '— 끝 —', 'g11b', { origin: [0.5, 0.5], tint: 0xffffff }).setAlpha(0).setDepth(4);
+    this.fadeTo(end, 1, 1200); this.fadeTo(stats, 1, 1200);
+    this.done = true;
+  }
+  update(time, dt) {
+    this.t += dt / 1000;
+    for (const p of this.sparks) p.s.setAlpha(Math.max(0, Math.sin(this.t * p.sp * 2.2 + p.ph)) ** 3);
+    this.inp.poll();
+    if (this.done && (this.inp.pressed('act') || this.inp.pressed('pause'))) {
+      this.done = false;
+      AU.stopMusic(1.5);
+      this.cameras.main.fadeOut(1200, 8, 8, 16);
+      this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Title'));
+    }
+  }
+}
+
 // ================================================================== World
 class World extends Phaser.Scene {
   constructor() { super('World'); }
@@ -258,6 +342,7 @@ class World extends Phaser.Scene {
 
     this.frozenActors = {};
     this.objs = this.sim.objs.map(o => this.makeObj(o));
+    this.clockG = this.add.graphics().setDepth(D.GLOW + 1);
     this.bossV = def.boss ? this.makeBossView(def.boss) : null;
     this.extraLights = null;
     // alpha mask of the over-layer (roofs, canopies) for the "behind something" silhouette
@@ -465,7 +550,11 @@ class World extends Phaser.Scene {
           r.spr.setFrame(since < 40 ? 'bell' + (1 + (Math.floor(since / 5) % 2)) : 'bell0');
           break;
         }
-        case 'crystal': r.spr.setFrame(o.lit ? 'crystal1' : 'crystal0'); break;
+        case 'crystal':
+          r.spr.setFrame(o.lit ? 'crystal1' : 'crystal0');
+          if (o.lit && !r.wasLit) { AU.sfx('crystal', { vol: 0.6, pan: (r.x / PW - 0.5) }); this.burst(r.x, r.y - 4, 0x8ff8e2, 6); }
+          r.wasLit = o.lit;
+          break;
         case 'mirror': r.spr.setFrame(o.m === '/' ? 'mirror_s' : 'mirror_b'); break;
         case 'sign': if (r.anim) r.spr.setFrame(r.anim[Math.floor(this.tick / 30) % r.anim.length]); break;
         case 'deco': if (r.anim) r.spr.setFrame(r.anim[Math.floor(this.tick / 6) % r.anim.length]); break;
@@ -512,7 +601,7 @@ class World extends Phaser.Scene {
       const al = s.state === 'alert' || s.state === 'chase';
       L.push([s.x, s.y - 8, al ? 22 : 14, al ? 0xff4040 : 0xc6a8ff, al ? 0.9 : 0.5]);
     }
-    for (const seg of sim.beams || []) {
+    for (const seg of (sim.beams || []).flat()) {
       const [x0, y0, x1, y1] = seg, n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / 20));
       for (let i = 0; i <= n; i++) L.push([x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, 22, 0xfff0c0, 0.55]);
     }
@@ -589,11 +678,36 @@ class World extends Phaser.Scene {
   drawBeams() {
     const g = this.beamG, sim = this.sim;
     g.clear();
-    for (const [x0, y0, x1, y1] of sim.beams || []) {
+    for (const [x0, y0, x1, y1] of (sim.beams || []).flat()) {
       const w = 3 + Math.sin(this.tick * 0.3) * 0.6;
       g.lineStyle(w + 3, 0xfbb954, 0.25); g.lineBetween(x0, y0, x1, y1);
       g.lineStyle(w, 0xfff2c0, 0.8); g.lineBetween(x0, y0, x1, y1);
       g.lineStyle(1, 0xffffff, 1); g.lineBetween(x0, y0, x1, y1);
+    }
+  }
+
+  // clockwork timers: gate schedules and spring-back mirrors
+  drawClocks() {
+    const g = this.clockG, sim = this.sim;
+    g.clear();
+    const sec = sim.t / 60;
+    for (const r of this.objs) {
+      const o = r.o;
+      if (o.type === 'gate' && o.period) {
+        const cx = r.x, cy = r.y - 14, R = 5, per = o.period;
+        const ph = (sec % per) / per;
+        g.fillStyle(0x14101e, 0.75).fillCircle(cx, cy, R + 1.5);
+        g.fillStyle(0x30e1b9, o.open ? 0.95 : 0.55);
+        g.slice(cx, cy, R, -Math.PI / 2 + (o.a / per) * Math.PI * 2, -Math.PI / 2 + (o.b / per) * Math.PI * 2, false).fillPath();
+        const a = -Math.PI / 2 + ph * Math.PI * 2;
+        g.lineStyle(1.5, 0xfdf3d0, 1).lineBetween(cx, cy, cx + Math.cos(a) * R, cy + Math.sin(a) * R);
+        g.lineStyle(1, 0x9babb2, 0.9).strokeCircle(cx, cy, R + 1);
+      } else if (o.type === 'mirror' && o.spring && o.m !== o.base) {
+        const left = 1 - (sim.t - o.springT) / o.spring, cx = r.x, cy = r.y - 16;
+        g.fillStyle(0x14101e, 0.7).fillCircle(cx, cy, 5);
+        g.fillStyle(left < 0.3 ? 0xff6b6b : 0xfbff86, 0.95);
+        g.slice(cx, cy, 4, -Math.PI / 2, -Math.PI / 2 + left * Math.PI * 2, false).fillPath();
+      }
     }
   }
 
@@ -617,6 +731,7 @@ class World extends Phaser.Scene {
     this.drawCones();
     this.drawBeams();
     if (this.bossV) this.drawBoss();
+    this.drawClocks();
     this.drawLights();
     this.updateMotes(dt);
     this.updatePrompt();
@@ -687,7 +802,7 @@ class World extends Phaser.Scene {
     return false;
   }
   markSolved() {
-    if (!G.save.solved[this.roomId]) { G.save.solved[this.roomId] = true; G.write(); }
+    if (!G.save.solved[this.roomId]) { G.save.solved[this.roomId] = true; G.write(); AU.sfx('solve', { vol: 0.8 }); }
   }
 
   goto(room, entry, opt) {
@@ -980,6 +1095,41 @@ class World extends Phaser.Scene {
       },
       takeLantern: () => this.bandi('hide'),
       memory: (id) => this.ui.memory(id),
+      allEchoes: () => new Promise(res => {
+        // every echo made on the journey comes back for a moment
+        const n = Math.max(6, Math.min(28, (G.save.rewinds || 0)));
+        const ghosts = [];
+        this.ui.toast('지금까지 남긴 메아리 ' + (G.save.rewinds || 0) + '개');
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2, r = 50 + (i % 3) * 16;
+          const x = PW / 2 + Math.cos(a) * r * 1.5, y = 100 + Math.sin(a) * r * 0.7;
+          const col = ECHO_COL[i % ECHO_COL.length];
+          const g = this.add.image(x, y, 'atlas', 'hanui_uidle').setTint(col).setAlpha(0).setDepth(D.GLOW + 3).setBlendMode(ADD);
+          ghosts.push(g);
+          this.time.delayedCall(i * 70, () => { AU.sfx('chime', { vol: 0.25, rate: 0.9 + (i % 5) * 0.08 }); this.tweens.add({ targets: g, alpha: 0.8, duration: 300 }); });
+        }
+        this.time.delayedCall(n * 70 + 900, () => {
+          ghosts.forEach((g, i) => this.tweens.add({ targets: g, x: PW / 2, y: 30, alpha: 0, scale: 0.4, duration: 900, delay: i * 20, ease: 'Quad.easeIn', onComplete: () => g.destroy() }));
+          this.time.delayedCall(1100, res);
+        });
+      }),
+      relight: () => new Promise(res => {
+        AU.sfx('heal');
+        this.cameras.main.flash(900, 255, 240, 200);
+        this.extraLights = [[PW / 2, 20, 200, 0xffe8b0, 1]];
+        for (let k = 0; k < 24; k++) this.time.delayedCall(k * 60, () => this.burst(PW / 2 + (Math.random() - 0.5) * 200, 20 + Math.random() * 120, 0xfff0c0, 6));
+        const from = this.ambient.clone(), to = Phaser.Display.Color.ValueToColor(0xffe2c4);
+        this.tweens.addCounter({ from: 0, to: 100, duration: 2600, onUpdate: tw => {
+          const v = Phaser.Display.Color.Interpolate.ColorWithColor(from, to, 100, tw.getValue());
+          this.ambient = Phaser.Display.Color.ValueToColor(Phaser.Display.Color.GetColor(v.r, v.g, v.b));
+        }, onComplete: res });
+      }),
+      ending: () => new Promise(() => {
+        G.save.flags.ended = true; G.save.room = 'l3'; G.write();
+        AU.stopMusic(2);
+        this.cameras.main.fadeOut(1800, 255, 248, 232);
+        this.cameras.main.once('camerafadeoutcomplete', () => { this.scene.stop('UI'); this.scene.start('Ending'); });
+      }),
       bossLeave: () => new Promise(res => {
         const v = this.bossV;
         if (!v || v.kind !== 'owl' || !v.body.visible) return res();
@@ -1021,7 +1171,7 @@ class World extends Phaser.Scene {
     } else if (cfg.kind === 'midnight') {
       const [tx, ty] = cfg.at;
       v.x = tx * T + 8; v.y = ty * T + 8;
-      v.body = this.add.image(v.x, v.y + 14, 'atlas', 'shadow0').setDepth(v.y + 14);
+      v.body = this.add.image(v.x, v.y + 14, 'atlas', 'shadow0').setDepth(D.CONE + 1);
       v.aura = this.add.image(v.x, v.y - 10, 'atlas', 'light64').setBlendMode(ADD).setDepth(D.GLOW).setTint(0xb040ff).setAlpha(0.45).setScale(1.4);
       if (dead) [v.body, v.aura].forEach(o => o.setVisible(false));
     }
@@ -1106,13 +1256,14 @@ class World extends Phaser.Scene {
         L.push([v.x, v.y - 10, 40, 0xb040ff, 0.7]);
       }
     }
-    this.extraLights = L;
+    if (!v.gone || L.length) this.extraLights = L;
   }
 
   bossDefeatFx() {
     const v = this.bossV;
     if (!v || v.gone) return;
     v.gone = true;
+    this.extraLights = null;
     AU.sfx(v.kind === 'wave' ? 'wave' : v.kind === 'owl' ? 'owl' : 'shadow');
     if (G.settings.shake) this.cameras.main.shake(900, 0.006);
     this.flashFx(0xdff6ff);
@@ -1433,7 +1584,7 @@ window.addEventListener('load', () => {
     type: Phaser.AUTO, parent: 'game', width: W, height: H, backgroundColor: '#0b0a14', pixelArt: true,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { gamepad: true, activePointers: 3 },
-    scene: [Boot, Title, World, UI, Settings],
+    scene: [Boot, Title, World, UI, Settings, Ending],
   });
   window.YGAME = game;
   window.__Y = { world: () => game.scene.getScene('World'), ui: () => game.scene.getScene('UI'), G,

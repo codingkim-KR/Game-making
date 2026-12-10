@@ -13,8 +13,8 @@ THEMES = {
                   wall=(INK2, GREY, LILAC, FOG), seed=2),
     'forest': dict(grass=(COAL, SLATEGREEN, SAGE, LICHEN), path=(EGGPLANT, PLUM, ROSEGREY, TAN), tree=(COAL, PINE, SLATEGREEN, SAGE), trunk=(INK, MUD),
                    wall=(INK2, GREY, LILAC, FOG), seed=3),
-    'tower': dict(grass=(INK2, GREY, LILAC, FOG), path=(INK2, GREY, LILAC, FOG), tree=(COAL, PINE, GREEN, LEAF), trunk=(INK2, MUD),
-                  wall=(EGGPLANT, WINE, RUST, TERRA), seed=4),
+    'tower': dict(grass=(INK2, GREY, LILAC, FOG), path=(INK2, PLUM, ROSEGREY, TAN), tree=(COAL, PINE, GREEN, LEAF), trunk=(INK2, MUD),
+                  wall=(INK2, PLUM, ROSEGREY, TAN), seed=4),
 }
 
 GROUNDISH = set('."BRTFxo')   # chars whose base is the theme floor
@@ -191,12 +191,20 @@ class RoomArt:
             return 'pit'
         if c in 'HWK#':
             return 'solid'
+        if c in 'RB':
+            return 'rock'
         return 'stone' if theme == 'tower' else 'grass'
 
     def ground_at(self, c, tx, ty, x, y, px, py):
         k = self.floor_kind(c)
-        if c in 'RB' and any(self.ch(tx + dx, ty + dy) == '_' for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
-            return self.sand_px(px, py)
+        if c in 'RB':
+            nb = [self.ch(tx + dx, ty + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+            if '_' in nb:
+                return self.sand_px(px, py)
+            if nb.count(',') >= 2:
+                return self.path_px(px, py)
+            if self.room.get('theme') == 'tower':
+                return self.stone_floor_px(px, py)
         if k == 'path':
             # ragged edge into grass neighbours
             for dx, dy, dist in ((-1, 0, x), (1, 0, T - 1 - x), (0, -1, y), (0, 1, T - 1 - y)):

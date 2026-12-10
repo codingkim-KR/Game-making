@@ -260,7 +260,7 @@ room({
 });
 
 room({
-  id: 'f4', chapter: 2, name: '절벽 사당', theme: 'forest', music: 'boss', echoes: 2, ambient: 0x4e5a92,
+  id: 'f4', chapter: 2, name: '절벽 사당', theme: 'forest', music: 'boss', echoes: 2, ambient: 0x4e5a92, floor: ',',
   start: [15, 10], startDir: 'u', solveExit: 'n',
   exits: { s: 'f3', n: 'l1' },
   map: [

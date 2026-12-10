@@ -158,6 +158,52 @@ const SCENES = {
     ['say', 'bandi', 'normal', '사당 뒤로 등대 가는 길이 열렸어.\n마지막 종은 등대 꼭대기에 있어.'],
     ['music', 'forest', 1.5],
   ],
+  // ------------------------------------------------------------------ chapter 3: the lighthouse
+  ch3_l1: [
+    ['music', 'tower', 1.5],
+    ['card', '3장', '등대의 심장'],
+    ['say', 'hanui', 'normal', '등대 밑 기관실이야.\n할아버지가 매일 기름칠하던 곳.'],
+    ['say', 'bandi', 'normal', '저기 렌즈 조각이 빛을 내고 있어.\n거울 옆에서 [Z]를 누르면 거울이 돌아가.'],
+    ['say', 'bandi', 'normal', '빛줄기가 수정에 닿으면 문이 열려.\n몸으로 빛을 가리면 끊기니까 조심하고!'],
+  ],
+  ch3_l2: [
+    ['say', 'hanui', 'surprise', '톱니바퀴가 돌고 있어…!\n여긴 시간이 흐르고 있나 봐.'],
+    ['say', 'bandi', 'normal', '등대의 심장은 아직 뛰고 있거든.\n창살들이 정해진 박자에 맞춰 열렸다 닫혀.'],
+  ],
+  ch3_l3: [
+    ['music', 'memory', 1.5],
+    ['say', 'hanui', 'sad', '여기가 등불실… 불이 꺼져 있어.'],
+    ['say', 'bandi', 'worry', '하늬야, 등불 속에 마지막 기억이 남아 있어.\n…볼래?'],
+    ['call', 'memory', 'm3'],
+    ['say', 'hanui', 'cry', '할아버지…'],
+    ['stopMusic', 1],
+    ['shake', 600, 0.01],
+    ['say', 'shadow', '', '…오지 마라, 아이야.'],
+    ['music', 'final', 0.5],
+    ['say', 'shadow', '', '날이 밝으면 노인은 떠난다.\n그리고 다시는 돌아오지 못할지도 모르지.'],
+    ['say', 'shadow', '', '그러니 여기 머물러라.\n이 밤 속에서, 영원히 함께.'],
+    ['say', 'hanui', 'sad', '…나도 그렇게 바랐어.\n내일이 안 왔으면 좋겠다고.'],
+    ['say', 'hanui', 'determined', '그래도 안 돼! 할아버지가 날마다 보여 준 아침을,\n이번엔 내가 켤 거야!'],
+    ['say', 'bandi', 'normal', '태엽 거울 세 개를 한꺼번에 돌려서\n빛을 수정에 모아! 시곗바늘은 꼭 피하고!'],
+  ],
+  finale: [
+    ['wait', 600],
+    ['music', 'memory', 2],
+    ['actor', 'grand', 'grand', 9, 6, 'd'],
+    ['flash', 500, 0xffe8c0],
+    ['wait', 900],
+    ['say', 'grand', 'sad', '…하늬야? 여기까지 혼자 온 게냐.'],
+    ['say', 'hanui', 'cry', '혼자 아니었어요.\n반디도 있었고… 어제의 나도 계속 같이 있었어요.'],
+    ['say', 'grand', 'closed', '미안하구나. 너를 혼자 두는 게 무서워서\n이 할아비가 시간을 멈춰 버렸어.'],
+    ['say', 'hanui', 'sad', '저도 무서워요. 할아버지 없는 내일이.'],
+    ['say', 'hanui', 'determined', '그래도 할아버지랑 보낸 어제들이\n저를 도와줄 거예요. 지금까지 그랬던 것처럼요.'],
+    ['call', 'allEchoes'],
+    ['say', 'bandi', 'happy', '하늬야, 지금이야!\n등대에 불을 켜자!'],
+    ['call', 'relight'],
+    ['say', 'grand', 'smile', '…그래. 아침이 오는구나.'],
+    ['say', 'grand', 'smile', '고맙다, 하늬야. 다녀오마.\n봄이 오면, 꼭.'],
+    ['call', 'ending'],
+  ],
   // memories: shown on a warm-tinted stage
   m1: [
     ['narr', '— 기억 하나 —'],
@@ -174,6 +220,13 @@ const SCENES = {
     ['say', 'grand', 'normal', '이 등대 불은 꺼지지 않을 거다.\n네가 어디에 있든, 집으로 오는 길을 비춰 줄 거야.'],
     ['narr', '그날 밤 이후, 할아버지는\n단 하루도 등대 불을 끄지 않았다.'],
   ],
+  m3: [
+    ['narr', '— 기억 셋 —'],
+    ['narr', '어젯밤, 하늬가 잠든 뒤의 등불실.'],
+    ['say', 'grand', 'sad', '…내가 떠나면, 저 아이는 혼자겠지.'],
+    ['say', 'grand', 'closed', '차라리… 내일이 오지 않는다면.'],
+    ['narr', '할아버지는 떨리는 손으로 등대 불을 껐다.\n그리고 시계가 자정을 쳤다.'],
+  ],
   // talk lines for frozen villagers & props
   talk_granny: [['say', 'hanui', 'sad', '순자 할머니는 새벽마다 골목을 쓸어요.\n오늘도 제일 먼저 나오셨나 봐.']],
   talk_kids: [['say', 'hanui', 'smile', '도윤이랑 서아가 한밤중에 연을 날리고 있었네.\n…내일 아침에 혼나겠다.']],
@@ -184,10 +237,31 @@ const SCENES = {
 };
 
 // first-visit scene per room, and solve scene
-const ROOM_ENTER = { h1: 'prologue', v1: 'ch1_v1', v2: 'ch1_v2', v3: 'ch1_v3', v4: 'ch1_v4', v5: 'ch1_v5', f1: 'ch2_f1', f2: 'ch2_f2', f3: 'ch2_f3', f4: 'ch2_f4' };
-const ROOM_SOLVE = { v5: 'ch1_win', f4: 'ch2_win' };
+const ROOM_ENTER = { h1: 'prologue', v1: 'ch1_v1', v2: 'ch1_v2', v3: 'ch1_v3', v4: 'ch1_v4', v5: 'ch1_v5', f1: 'ch2_f1', f2: 'ch2_f2', f3: 'ch2_f3', f4: 'ch2_f4', l1: 'ch3_l1', l2: 'ch3_l2', l3: 'ch3_l3' };
+const ROOM_SOLVE = { v5: 'ch1_win', f4: 'ch2_win', l3: 'finale' };
 const TALK = { grand: 'grandTalk', clock: 'clockTalk', photo: 'photoTalk', granny: 'talk_granny', kids: 'talk_kids', baker: 'talk_baker',
   sailor: 'talk_sailor', cat: 'talk_cat', sign_village: 'sign_village' };
 
-root.STORY = { NAMES, VOICE, SCENES, ROOM_ENTER, ROOM_SOLVE, TALK };
+const ENDING = [
+  '등대에 불이 켜지자, 멈춰 있던 파도가 부서졌다.',
+  '갈매기가 날아오르고, 덕배 아저씨의 빵이 노릇하게 익고,\n도윤이와 서아의 연이 아침 하늘로 올라갔다.',
+  '누룽지는 결국 생선을 놓쳤고,\n순자 할머니는 골목을 마저 쓸었다.',
+  '그리고 첫 배가 항구를 떠났다.',
+  '하늬는 부두 끝에 서서,\n바다가 반짝이는 것을 오래도록 바라보았다.',
+  '윤슬.\n햇살이 물결에 부서져 생기는 빛.',
+];
+const CREDITS = [
+  ['윤슬: 새벽을 켜는 아이', ''],
+  ['기획 · 이야기 · 퍼즐', 'Claude'],
+  ['프로그래밍', 'Claude'],
+  ['픽셀 아트 (모두 코드로 생성)', 'Claude'],
+  ['음악 11곡 · 효과음 (직접 만든 신시사이저)', 'Claude'],
+  ['게임 엔진', 'Phaser 3 (MIT)'],
+  ['글꼴', '갈무리 Galmuri (SIL OFL 1.1)'],
+  ['팔레트', 'Resurrect 64 — Kerrie Lake'],
+  ['', '플레이해 주셔서 고마워요.'],
+];
+const LETTER = '하늬에게.\n\n수술은 잘 끝났단다. 의사 선생님이\n봄에는 집에 가도 된다는구나.\n\n등대 불은 잘 켜고 있겠지?\n아침마다 바다를 보렴.\n네가 켠 빛이 여기까지 닿는단다.\n\n— 할아버지가';
+
+root.STORY = { NAMES, VOICE, SCENES, ROOM_ENTER, ROOM_SOLVE, TALK, ENDING, CREDITS, LETTER };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

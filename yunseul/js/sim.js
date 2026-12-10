@@ -364,7 +364,7 @@ class RoomSim {
   updateTimers() {
     for (const o of this.objs) if (o.type === 'brazier' && o.lit > 0) { o.lit--; if (!o.lit) this.emit({ type: 'brazierOut', x: o.tx * T + 8, y: o.ty * T + 8 }); }
     // clockwork mirrors spring back to their resting angle
-    for (const o of this.objs) if (o.type === 'mirror' && o.spring && o.m !== o.base && this.t - o.springT >= o.spring) { o.m = o.base; this.emit({ type: 'mirror', x: o.tx * T + 8, y: o.ty * T + 8, echo: true, spring: true }); }
+    if (!this.bossDown) for (const o of this.objs) if (o.type === 'mirror' && o.spring && o.m !== o.base && this.t - o.springT >= o.spring) { o.m = o.base; this.emit({ type: 'mirror', x: o.tx * T + 8, y: o.ty * T + 8, echo: true, spring: true }); }
   }
   computeSignals() {
     const s = this.signals;
