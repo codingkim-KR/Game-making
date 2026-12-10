@@ -859,7 +859,7 @@ class World extends Phaser.Scene {
     if (!this.cutscene && !this.transitioning && !uiBusy && !uiWasBusy) {
       if (I.pressed('pause')) { this.ui.openPause(); }
       else if (I.pressed('hint')) { this.hintUsed = true; this.showHint(); }
-      else this.gameplay(dt, I);
+      else { this.gameplay(dt, I); this.footsteps(I); }
       // a gentle nudge toward the hint key when the player seems stuck (once per visit)
       if (!this.hintUsed && !this.nudged && (this.def.hints || []).length && !G.save.solved[this.roomId]) {
         this.roomTime = (this.roomTime || 0) + dt;
@@ -917,6 +917,20 @@ class World extends Phaser.Scene {
         if (this.checkExits()) return;
       }
     }
+  }
+
+  // footsteps that follow the ground: grass, cobbles and stone floors, wooden planks
+  footsteps(I) {
+    const sim = this.sim, P = sim.player;
+    if (!P.moving || sim.caught || this.bot || I.down('fast')) { this.stepPhase = -1; return; }
+    const k = Math.floor((P.walkT - 1) / 17);
+    if (k === this.stepPhase) return;
+    this.stepPhase = k;
+    const tx = Math.floor(P.x / T), ty = Math.floor(P.y / T), c = sim.terrain(tx, ty), theme = this.def.theme;
+    let kind = theme === 'tower' ? 'stone' : theme === 'house' ? 'wood' : 'grass';
+    if (c === ':' || c === '=' || sim.objs.some(o => (o.type === 'crumble' || o.type === 'bridge') && o.tx === tx && o.ty === ty)) kind = 'wood';
+    else if (c === ',') kind = 'stone';
+    AU.sfx('step_' + kind, { vol: { grass: 0.2, stone: 0.45, wood: 0.17 }[kind], rate: 0.92 + Math.random() * 0.16, pan: (P.x / PW - 0.5) * 0.4 });
   }
 
   checkExits() {

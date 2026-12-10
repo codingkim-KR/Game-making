@@ -276,6 +276,33 @@ def fx_step():
     return lp(noise(n), 900) * np.exp(-t / 0.015) * 0.5
 
 
+def fx_step_grass():
+    # a soft brush of leaves and a little weight
+    n, t = T(0.12)
+    rs = np.random.RandomState(21)
+    brush = bp(rs.randn(n), 1400, 5200) * np.exp(-t / 0.028) * (1 - np.exp(-t / 0.004))
+    thump = lp(rs.randn(n), 260) * np.exp(-t / 0.02) * 1.6
+    return brush * 0.55 + thump * 0.5
+
+
+def fx_step_stone():
+    # a light tap on cobbles
+    n, t = T(0.14)
+    rs = np.random.RandomState(22)
+    click = hp(rs.randn(n), 2500) * np.exp(-t / 0.006)
+    body = bp(rs.randn(n), 700, 1900) * np.exp(-t / 0.018)
+    return small_room(click * 0.5 + body * 0.7, 0.18, 0.35)
+
+
+def fx_step_wood():
+    # a hollow knock on planks
+    n, t = T(0.2)
+    rs = np.random.RandomState(23)
+    knock = np.sin(2 * np.pi * 170 * t) * np.exp(-t / 0.045) + np.sin(2 * np.pi * 262 * t) * np.exp(-t / 0.03) * 0.6
+    click = bp(rs.randn(n), 1200, 3600) * np.exp(-t / 0.008) * 0.6
+    return small_room(knock * 0.7 + click, 0.2, 0.4)
+
+
 def fx_bandi():
     out = np.zeros(int(SR * 0.9))
     for k, nm in enumerate(['C6', 'E6', 'G6', 'C7']):

@@ -109,5 +109,14 @@
  },
  "sfx:clock": {
   "url": "assets/audio/sfx_clock.mp3"
+ },
+ "sfx:step_grass": {
+  "url": "assets/audio/sfx_step_grass.mp3"
+ },
+ "sfx:step_stone": {
+  "url": "assets/audio/sfx_step_stone.mp3"
+ },
+ "sfx:step_wood": {
+  "url": "assets/audio/sfx_step_wood.mp3"
  }
 }
