@@ -78,6 +78,9 @@ class Input {
       fast: d(k.SHIFT) || !!p.fast,
     };
     let mx = (c.right ? 1 : 0) - (c.left ? 1 : 0), my = (c.down ? 1 : 0) - (c.up ? 1 : 0);
+    // which device spoke last decides how key names are written on screen
+    if (Object.keys(p).some(n => n === 'mx' || n === 'my' ? Math.abs(p[n]) > 0.5 : p[n])) G.device = 'pad';
+    else if (Object.values(k).some(d) || Object.values(PHYS).some(Boolean)) G.device = 'kb';
     if (p.mx || p.my) { mx += p.mx; my += p.my; }
     if (this.touch.mx || this.touch.my) { mx += this.touch.mx; my += this.touch.my; }
     c.mx = Math.max(-1, Math.min(1, mx)); c.my = Math.max(-1, Math.min(1, my));
@@ -90,6 +93,13 @@ class Input {
 }
 
 const fmtSecs = s => s < 60 ? `${s}초` : `${Math.floor(s / 60)}분 ${s % 60}초`;
+
+// Key names in on-screen text follow the last thing the player touched: keyboard letters, or gamepad buttons.
+const PAD_NAMES = { Z: 'A', X: 'X', C: 'Y', R: 'SELECT', V: 'LB', H: 'LT', Esc: 'START', Shift: 'RB', 방향키: '스틱' };
+function keyText(s) {
+  if (G.device !== 'pad' || !s) return s;
+  return s.replace(/\[R\]은/g, '[SELECT]는').replace(/\[(Z|X|C|R|V|H|Esc|Shift|방향키)\]/g, (m, k) => '[' + PAD_NAMES[k] + ']');
+}
 
 // ------------------------------------------------------------------ text helpers
 function fontData(scene, key) { return scene.cache.bitmapFont.get(key).data; }
@@ -1653,6 +1663,7 @@ function keyBarText(w, touch) {
   else if (sim.boss || (sim.sentDefs || []).length) parts.push('[R] 다시');
   if ((def.hints || []).length) parts.push('[H] 힌트');
   parts.push('[Esc] 메뉴');
+  if (G.device === 'pad') return keyText(parts.join('  ').replace('[방향키] 걷기', '[스틱] 걷기'));
   return parts.join('  ');
 }
 
@@ -1729,7 +1740,7 @@ class UI extends Phaser.Scene {
     const show = !w.cutscene && n > 0;
     this.timer.setVisible(show).setText(show ? (sim.t / 60).toFixed(1) + '초' : '').setAlpha(aTop).setX(rx);
     this.drawTimeline(w, rx, aTop, show);
-    if (this.keyRoom !== w.roomId) { this.keyRoom = w.roomId; this.keyLine = keyBarText(w, this.sys.game.device.input.touch); }
+    if (this.keyRoom !== w.roomId || this.keyDev !== G.device) { this.keyRoom = w.roomId; this.keyDev = G.device; this.keyLine = keyBarText(w, this.sys.game.device.input.touch); }
     this.keys.setVisible(!w.cutscene && G.settings.keys).setText(this.keyLine).setAlpha(aKeys);
     this.roomName.setVisible(!w.cutscene);
     if (!this.tweens.isTweening(this.roomName)) this.roomName.setAlpha(aName);
@@ -1766,13 +1777,14 @@ class UI extends Phaser.Scene {
   }
 
   toast(s, ms) {
-    this.toastText.setText(s).setAlpha(1).setY(44);
+    this.toastText.setText(keyText(s)).setAlpha(1).setY(44);
     this.tweens.killTweensOf(this.toastText);
     this.tweens.add({ targets: this.toastText, alpha: 0, y: 38, delay: ms || 1500, duration: 500 });
   }
 
   // ---- dialogue
   say(who, expr, text) {
+    text = keyText(text);
     return new Promise(res => {
       this.state = 'say';
       this.dlg.setVisible(true);
@@ -1909,16 +1921,17 @@ class UI extends Phaser.Scene {
   openKeys() {
     this.state = 'keys';
     AU.muffle(true);
+    const pad = G.device === 'pad';
     const lines = [
-      ['방향키 · WASD', '걷기'],
-      ['Z', '살펴보기 · 레버 · 거울 · 대사 넘기기'],
+      [pad ? '스틱 · 십자키' : '방향키 · WASD', '걷기'],
+      [pad ? 'A' : 'Z', '살펴보기 · 레버 · 거울 · 대사 넘기기'],
       ['X', '등불 섬광 (종 · 가로등 · 석등, 멈춤이 굳히기)'],
-      ['C', '되감기: 방금까지의 나를 메아리로 남기기'],
-      ['R', '이번 시도만 다시 (길게: 메아리 모두 지우기)'],
-      ['V', '마지막 메아리 지우기'],
-      ['H', '반디의 힌트'],
-      ['Shift', '4배속 · 대사 빨리 넘기기'],
-      ['Esc', '잠시 멈춤'],
+      [pad ? 'Y' : 'C', '되감기: 방금까지의 나를 메아리로 남기기'],
+      [pad ? 'SELECT' : 'R', '이번 시도만 다시 (길게: 메아리 모두 지우기)'],
+      [pad ? 'LB' : 'V', '마지막 메아리 지우기'],
+      [pad ? 'LT' : 'H', '반디의 힌트'],
+      [pad ? 'RB · RT' : 'Shift', '4배속 · 대사 빨리 넘기기'],
+      [pad ? 'START' : 'Esc', '잠시 멈춤'],
       ['시간 줄', '시계 밑: 메아리가 레버·거울·섬광을 쓴 순간'],
     ];
     const objs = [];
@@ -1929,7 +1942,7 @@ class UI extends Phaser.Scene {
       objs.push(txt(this, 226, 86 + i * 19, k, 'g9', { origin: [1, 0], tint: 0xfbff86 }).setDepth(42));
       objs.push(txt(this, 238, 86 + i * 19, d, 'g9', { tint: 0xc7dcd0 }).setDepth(42));
     });
-    objs.push(txt(this, 320, 290, '게임패드와 터치 화면도 쓸 수 있어요.  [Z] 닫기', 'g9', { origin: [0.5, 0.5], tint: 0x9babb2 }).setDepth(42));
+    objs.push(txt(this, 320, 290, pad ? '키보드와 터치 화면도 쓸 수 있어요.  [A] 닫기' : '게임패드와 터치 화면도 쓸 수 있어요.  [Z] 닫기', 'g9', { origin: [0.5, 0.5], tint: 0x9babb2 }).setDepth(42));
     this.keyObjs = objs;
     this.keyT = 0;
   }
