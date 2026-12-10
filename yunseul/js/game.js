@@ -407,7 +407,9 @@ class Ending extends Phaser.Scene {
     for (let i = 1; i <= full.length; i++) { letter.setText(full.slice(0, i)); if (full[i - 1] !== ' ' && full[i - 1] !== '\n' && i % 2) AU.blip(420); await this.wait(full[i - 1] === '\n' ? 260 : 55); }
     await this.wait(3500);
     const sv = G.save || {};
-    const stats = txt(this, 320, 344, `되감기 ${sv.rewinds || 0}번 · 다시 시작 ${sv.deaths || 0}번`, 'g9', { origin: [0.5, 0.5], tint: 0xfdf3d0 }).setAlpha(0).setDepth(4);
+    const mins = Math.max(1, Math.round((sv.play || 0) / 60000));
+    const playT = mins >= 60 ? `${Math.floor(mins / 60)}시간 ${mins % 60}분` : `${mins}분`;
+    const stats = txt(this, 320, 344, `플레이 시간 ${playT} · 되감기 ${sv.rewinds || 0}번 · 다시 시작 ${sv.deaths || 0}번`, 'g9', { origin: [0.5, 0.5], tint: 0xfdf3d0 }).setAlpha(0).setDepth(4);
     const end = txt(this, 320, 330, '— 끝 —', 'g11b', { origin: [0.5, 0.5], tint: 0xffffff }).setAlpha(0).setDepth(4);
     this.fadeTo(end, 1, 1200); this.fadeTo(stats, 1, 1200);
     this.done = true;
@@ -852,6 +854,7 @@ class World extends Phaser.Scene {
     if (this.flashPose > 0) this.flashPose -= dt / 16.67;
     if (!this.uiReady) return;
     const uiBusy = this.ui.busy(), uiWasBusy = this.uiWasBusy;
+    if (!['pause', 'keys', 'settings'].includes(this.ui.state)) G.save.play = (G.save.play || 0) + dt;   // play time, menus excluded
     this.uiWasBusy = uiBusy;
     if (!this.cutscene && !this.transitioning && !uiBusy && !uiWasBusy) {
       if (I.pressed('pause')) { this.ui.openPause(); }

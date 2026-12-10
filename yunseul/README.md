@@ -55,6 +55,8 @@ python3 -m http.server 8000
 node tools/test/solve.js          # 모든 방이 풀리는지, 지름길이 막혔는지
 node tools/test/jitter.js v1,l3 40  # 입력 타이밍을 사람처럼 흔들었을 때 성공률 (방, 시행 횟수)
 node tools/test/human.js l3       # 앞을 조금만 내다보고 늦게 반응하는 가상 플레이어로 보스 시험
+node tools/test/fuzz.js           # 무작위 입력으로 시뮬레이션 오류·벽 끼임·우연한 풀이 찾기
+node tools/test/browser_fuzz.js   # 실제 게임에서 무작위 키 입력 (정적 서버를 8765 포트로 먼저 열어 두기)
 ```
 
 ## 사용한 무료 자료
