@@ -13,7 +13,7 @@ const CH_NAME = { 0: '서장', 1: '1장', 2: '2장', 3: '3장', 4: '종장' };
 // ------------------------------------------------------------------ persistent state
 const G = {
   save: null,
-  settings: { music: 0.8, sfx: 0.9, textSpeed: 1, shake: true, trails: true, keys: true },
+  settings: { music: 0.8, sfx: 0.9, textSpeed: 1, shake: true, trails: true, keys: true, speed: 1 },
   loadSettings() { try { Object.assign(this.settings, JSON.parse(localStorage.getItem(SET_KEY) || '{}')); } catch (e) {} },
   saveSettings() { try { localStorage.setItem(SET_KEY, JSON.stringify(this.settings)); } catch (e) {} AU.setVolume('music', this.settings.music); AU.setVolume('sfx', this.settings.sfx); },
   hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } },
@@ -1028,7 +1028,7 @@ class World extends Phaser.Scene {
     if (I.pressed('act')) this.pendAct = true;
     if (I.pressed('flash')) this.pendFlash = true;
     const steps = I.down('fast') || this.botFast ? 4 : 1;
-    this.acc += dt;
+    this.acc += this.bot ? dt : dt * (G.settings.speed || 1);   // assist: the whole room (echoes, guards, bosses) can run slower
     let first = true;
     if (this.bot) {
       while (this.acc >= 1000 / 60) {
@@ -2012,6 +2012,7 @@ class Settings extends Phaser.Scene {
       ['음악 크기', () => pct(s.music), d => { s.music = Phaser.Math.Clamp(Math.round((s.music + d * 0.1) * 10) / 10, 0, 1); }],
       ['효과음 크기', () => pct(s.sfx), d => { s.sfx = Phaser.Math.Clamp(Math.round((s.sfx + d * 0.1) * 10) / 10, 0, 1); AU.sfx('tick'); }],
       ['글자 속도', () => ['느리게', '보통', '빠르게'][s.textSpeed], d => { s.textSpeed = (s.textSpeed + d + 3) % 3; }],
+      ['게임 속도 (도움)', () => Math.round((s.speed || 1) * 100) + '%', d => { const v = [1, 0.8, 0.6], i = v.indexOf(s.speed || 1); s.speed = v[(Math.max(0, i) + (d < 0 ? 2 : 1)) % 3]; }],
       ['화면 흔들림', () => s.shake ? '켜기' : '끄기', () => { s.shake = !s.shake; }],
       ['메아리 경로 표시', () => s.trails ? '켜기' : '끄기', () => { s.trails = !s.trails; }],
       ['조작 안내', () => s.keys ? '켜기' : '끄기', () => { s.keys = !s.keys; }],
@@ -2019,8 +2020,8 @@ class Settings extends Phaser.Scene {
       ['돌아가기', () => '', () => this.close()],
     ];
     this.sel = 0;
-    this.labels = this.rows.map((r, i) => txt(this, 200, 108 + i * 22, r[0], 'g11', { origin: [0, 0.5] }));
-    this.vals = this.rows.map((r, i) => txt(this, 440, 108 + i * 22, '', 'g11', { origin: [1, 0.5] }));
+    this.labels = this.rows.map((r, i) => txt(this, 200, 104 + i * 21, r[0], 'g11', { origin: [0, 0.5] }));
+    this.vals = this.rows.map((r, i) => txt(this, 440, 104 + i * 21, '', 'g11', { origin: [1, 0.5] }));
     this.labels.forEach((t, i) => { t.setInteractive(); t.on('pointerdown', () => { this.sel = i; this.rows[i][2](1); this.refresh(); G.saveSettings(); }); });
     this.refresh();
   }
