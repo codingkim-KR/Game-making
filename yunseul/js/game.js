@@ -521,7 +521,7 @@ class World extends Phaser.Scene {
     this.roomTime = 0; this.roomCatches = 0; this.nudged = false; this.hintUsed = false;
     // the scene object is reused for every room: per-room state starts fresh here
     this.hintN = 0; this.holdR = 0; this.holdDone = false; this.stepPhase = -1; this.uiWasBusy = false; this.bot = null;
-    this.pendAct = false; this.pendFlash = false;
+    this.pendAct = false; this.pendFlash = false; this.midT = 0;
   }
   create() {
     const id = this.roomId, def = ROOMS[id];
@@ -603,8 +603,7 @@ class World extends Phaser.Scene {
     this.lanternOn = true;
     this.syncChars(0);
     AU.setLayers(0);
-    const stillMidnight = id === 'h1' && G.save.flags.frozen && !G.save.flags.hasLantern;   // between the twelfth chime and Bandi
-    if (stillMidnight) AU.stopMusic(0.6); else if (def.music) AU.music(def.music);
+    if (this.stillMidnight()) AU.stopMusic(0.6); else if (def.music) AU.music(def.music);
     const sc0 = ST.ROOM_ENTER[id];
     const firstCmds = sc0 && !G.save.seen[sc0] ? (ST.SCENES[sc0] || []).slice(0, 8) : [];
     if (firstCmds.some(c => c[0] === 'fadein')) cam.fadeOut(0, 8, 8, 16); else cam.fadeIn(350, 8, 8, 16);
@@ -939,6 +938,9 @@ class World extends Phaser.Scene {
     }
   }
 
+  // between the twelfth chime and Bandi waking up: grandfather's house, time stopped, no lantern yet
+  stillMidnight() { return this.roomId === 'h1' && !!G.save.flags.frozen && !G.save.flags.hasLantern; }
+
   // ---------------------------------------------------------------- per-frame
   update(time, delta) {
     const dt = Math.min(delta, 50);
@@ -958,6 +960,10 @@ class World extends Phaser.Scene {
       else if (I.pressed('hint')) { this.hintUsed = true; this.showHint(); }
       else { this.gameplay(dt, I); this.footsteps(I); }
       if (I.pressed('pause') || I.pressed('hint')) this.pendAct = this.pendFlash = false;
+      if (this.stillMidnight()) {   // the goal comes back if the player lingers
+        this.midT = (this.midT || 0) + dt;
+        if (this.midT > 25000) { this.midT = 0; this.hooks().objective('할아버지에게 가 보자'); }
+      }
       // a gentle nudge toward the hint key when the player seems stuck (once per visit)
       if (!this.hintUsed && !this.nudged && (this.def.hints || []).length && !G.save.solved[this.roomId]) {
         this.roomTime = (this.roomTime || 0) + dt;
@@ -1218,6 +1224,7 @@ class World extends Phaser.Scene {
 
   // ---------------------------------------------------------------- story & cutscenes
   showHint() {
+    if (this.stillMidnight()) { this.ui.toast('침대 옆에서 [Z]를 눌러 할아버지를 살펴보자', 3000); return; }   // Bandi is not awake yet
     const hints = this.def.hints || [];
     if (!hints.length) { this.ui.toast('여기선 힌트가 필요 없어'); return; }
     this.hintN = ((this.hintN || 0) % hints.length) + 1;
