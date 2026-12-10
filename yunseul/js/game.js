@@ -323,7 +323,7 @@ class MusicRoom extends Phaser.Scene {
     const got = this.list.filter(r => r.open).length;
     txt(this, 456, 304, `들은 곡 ${got} / ${TRACK_LIST.length}` + (got < TRACK_LIST.length ? '  ·  이야기를 진행하면 늘어나요' : ''), 'g9', { origin: [0.5, 0.5], tint: 0x6f6776 });
     const touch = this.sys.game.device.input.touch;
-    const back = txt(this, 320, 346, touch ? '여기를 눌러 돌아가기' : '[Z] 듣기   [C] 악기 층 바꾸기   [Esc] 돌아가기', 'g9', { origin: [0.5, 0.5], tint: 0x9babb2 });
+    const back = txt(this, 320, 346, touch ? '곡을 누르면 듣기 · 한 번 더 누르면 악기 층 · 여기를 눌러 돌아가기' : '[Z] 듣기   [C] 악기 층 바꾸기   [Esc] 돌아가기', 'g9', { origin: [0.5, 0.5], tint: 0x9babb2 });
     back.setInteractive({ useHandCursor: true }); back.on('pointerdown', () => this.close());
     this.sel = Math.max(0, this.list.findIndex(r => r.key === (AU.cur && AU.cur.key)));
     this.playing = AU.cur ? AU.cur.key : null;
@@ -347,12 +347,16 @@ class MusicRoom extends Phaser.Scene {
   play() {
     const r = this.list[this.sel];
     if (!r.open) { AU.sfx('fizzle', { vol: 0.6 }); return; }
+    if (this.playing === r.key) { this.cycleLayers(); return; }   // the playing song again: change its layers (touch has no [C])
     AU.sfx('select');
-    if (this.playing === r.key) return;
     this.playing = r.key;
     AU.setLayers(this.layers, 0.01);
     AU.music(r.key, { fade: 0.6, fadeIn: 0.8, restart: true });
     this.refresh();
+  }
+  cycleLayers() {
+    const m = (AU.manifest || {})[this.playing] || {};
+    if (m.stems) { this.layers = (this.layers + 1) % (m.stems.length + 1); AU.setLayers(this.layers, 0.25); AU.sfx('tick'); this.refresh(); }
   }
   close() {
     if (this.closing) return;
@@ -369,10 +373,7 @@ class MusicRoom extends Phaser.Scene {
     if (I.pressed('mUp')) { this.sel = (this.sel + this.list.length - 1) % this.list.length; AU.sfx('tick'); this.refresh(); }
     if (I.pressed('mDown')) { this.sel = (this.sel + 1) % this.list.length; AU.sfx('tick'); this.refresh(); }
     if (I.pressed('act')) this.play();
-    if (I.pressed('rewind')) {
-      const m = (AU.manifest || {})[this.playing] || {};
-      if (m.stems) { this.layers = (this.layers + 1) % (m.stems.length + 1); AU.setLayers(this.layers, 0.25); AU.sfx('tick'); this.refresh(); }
-    }
+    if (I.pressed('rewind')) this.cycleLayers();
     if (I.pressed('pause') || I.pressed('back')) { this.close(); return; }
     // spectrum bars over a soft floor line
     const g = this.bars, lv = AU.spectrum ? AU.spectrum(28) : null;
