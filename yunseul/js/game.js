@@ -50,7 +50,7 @@ class Input {
     kb.addCapture('UP,DOWN,LEFT,RIGHT,SPACE,SHIFT');
     this.prev = {};
     this.cur = {};
-    this.touch = { mx: 0, my: 0, btn: {} };
+    this.touch = { mx: 0, my: 0, btn: {}, latch: {} };
     this.holdR = 0;
   }
   padState() {
@@ -63,7 +63,10 @@ class Input {
       act: b(0), flash: b(2), rewind: b(3), back: b(1), undo: b(4), fast: b(5) || b(7), retry: b(8), pause: b(9), hint: b(6) };
   }
   poll() {
-    const k = this.k, p = this.padState() || {}, t = this.touch.btn;
+    // a touch button tapped and released between two frames still counts once (its press is latched until read)
+    const k = this.k, p = this.padState() || {}, t = Object.assign({}, this.touch.btn);
+    for (const n in this.touch.latch) if (this.touch.latch[n]) t[n] = true;
+    this.touch.latch = {};
     const d = x => x.isDown, q = l => !!PHYS['Key' + l];
     const c = {
       left: d(k.LEFT) || d(k.A) || q('A'), right: d(k.RIGHT) || d(k.D) || q('D'), up: d(k.UP) || d(k.W) || q('W'), down: d(k.DOWN) || d(k.S) || q('S'),
@@ -473,7 +476,8 @@ class Ending extends Phaser.Scene {
     this.line = txt(this, 320, 318, '', 'g11', { origin: [0.5, 0.5], tint: 0xfdf3d0, center: true });
     this.line.setLineSpacing(6);
     this.inp = new Input(this);
-    this.t = 0;
+    this.t = 0; this.tapped = false; this.done = false;
+    this.input.on('pointerdown', () => { if (this.done) this.tapped = true; });   // phones have no buttons on this screen
     AU.music('ending', { fade: 0.5, fadeIn: 3 });
     this.run();
   }
@@ -528,7 +532,8 @@ class Ending extends Phaser.Scene {
     this.t += dt / 1000;
     for (const p of this.sparks) p.s.setAlpha(Math.max(0, Math.sin(this.t * p.sp * 2.2 + p.ph)) ** 3);
     this.inp.poll();
-    if (this.done && (this.inp.pressed('act') || this.inp.pressed('pause'))) {
+    const tap = this.tapped; this.tapped = false;
+    if (this.done && (this.inp.pressed('act') || this.inp.pressed('pause') || tap)) {
       this.done = false;
       AU.stopMusic(1.5);
       this.cameras.main.fadeOut(1200, 8, 8, 16);
@@ -1849,6 +1854,7 @@ class UI extends Phaser.Scene {
   update(time, dt) {
     this.inp.poll();
     const I = this.inp;
+    const tap = this.tapAct; this.tapAct = false;
     if (this.state === 'say') {
       const speed = [0.5, 1, 2][G.settings.textSpeed != null ? G.settings.textSpeed : 1] || 1;
       const ff = I.down('fast');   // hold Shift to fast-forward dialogue
@@ -1864,11 +1870,11 @@ class UI extends Phaser.Scene {
         }
         if (adv) AU.blip(this.voice * (0.95 + Math.random() * 0.1), 0.06);
         this.body.setText(this.full.slice(0, this.shown));
-        if (I.pressed('act')) { this.shown = this.full.length; this.body.setText(this.full); }
+        if (I.pressed('act') || tap) { this.shown = this.full.length; this.body.setText(this.full); }
       } else {
         this.arrow.setVisible(true).setY(336 + (Math.floor(time / 300) % 2));
         this.ffT = ff ? (this.ffT || 0) + dt : 0;
-        if (I.pressed('act') || I.pressed('back') || this.ffT > 260) {
+        if (I.pressed('act') || I.pressed('back') || tap || this.ffT > 260) {
           this.ffT = 0;
           AU.sfx('tick', { vol: 0.5 });
           this.state = null;
@@ -1878,9 +1884,9 @@ class UI extends Phaser.Scene {
       }
     } else if (this.state === 'narr') {
       this.narrReady += dt;
-      if (this.narrReady > 600 && (I.pressed('act') || I.pressed('back') || (I.down('fast') && this.narrReady > 900))) { this.state = null; const f = this.onDone; this.onDone = null; f && f(); }
+      if (this.narrReady > 600 && (I.pressed('act') || I.pressed('back') || tap || (I.down('fast') && this.narrReady > 900))) { this.state = null; const f = this.onDone; this.onDone = null; f && f(); }
     } else if (this.state === 'pause') this.pauseUpdate(I);
-    else if (this.state === 'keys') { this.keyT += dt; if (this.keyT > 200 && (I.pressed('act') || I.pressed('pause') || I.pressed('back'))) { AU.sfx('tick'); this.closeKeys(); } }
+    else if (this.state === 'keys') { this.keyT += dt; if (this.keyT > 200 && (I.pressed('act') || I.pressed('pause') || I.pressed('back') || tap)) { AU.sfx('tick'); this.closeKeys(); } }
   }
 
   // ---- pause menu
@@ -1977,6 +1983,8 @@ class UI extends Phaser.Scene {
     this.input.addPointer(2);
     this.input.on('pointermove', p => this.touchStick(p, stick, knob));
     this.input.on('pointerdown', p => this.touchStick(p, stick, knob));
+    // a tap anywhere that is not a button moves dialogue on, like [Z] (people tap the text box, not the small Z)
+    this.input.on('pointerdown', (p, over) => { if (!(over && over.length) && ['say', 'narr', 'keys'].includes(this.state)) this.tapAct = true; });
     this.input.on('pointerup', p => { if (p.id === this.stickId) { this.stickId = null; knob.setPosition(stick.x, stick.y); this.setTouchMove(0, 0); } });
   }
   touchStick(p, stick, knob) {
@@ -1993,7 +2001,7 @@ class UI extends Phaser.Scene {
     for (const sc of [this, this.world, this.scene.get('Title')]) if (sc && sc.inp) { sc.inp.touch.mx = x; sc.inp.touch.my = y; }
   }
   touchBtn(key, on) {
-    for (const sc of [this, this.world]) if (sc && sc.inp) sc.inp.touch.btn[key] = on;
+    for (const sc of [this, this.world]) if (sc && sc.inp) { sc.inp.touch.btn[key] = on; if (on) (sc.inp.touch.latch = sc.inp.touch.latch || {})[key] = true; }
   }
 }
 
