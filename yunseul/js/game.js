@@ -165,9 +165,7 @@ class Boot extends Phaser.Scene {
     AU.init();
     AU.setVolume('music', G.settings.music); AU.setVolume('sfx', G.settings.sfx);
     const man = window.MUSIC_MANIFEST || {};
-    AU.load(man).then(() => { if (AU.wanted) AU.music(AU.wanted.key, AU.wanted.opt); });
-    const origMusic = AU.music;
-    AU.music = function (key, opt) { AU.wanted = { key, opt }; return origMusic(key, opt); };
+    AU.load(man);   // in the background: a track asked for before its file arrives starts when it does
     this.scene.start('Title');
   }
 }

@@ -6,6 +6,7 @@
 const A = {
   ctx: null, master: null, musicBus: null, sfxBus: null, filter: null,
   buffers: {}, manifest: {}, cur: null, vol: { music: 0.8, sfx: 0.9 }, unlocked: false, pending: [],
+  raw: {}, decoding: {}, prevKey: null,
 };
 
 A.init = function () {
@@ -62,9 +63,40 @@ A.load = function (manifest, onProgress) {
     if (m.stems) m.stems.forEach((s, i) => keys.push([k + '#' + i, s]));
   }
   let done = 0;
+  // Sound effects are decoded at once. A music file stays compressed until its track is asked for (decoded, all 20
+  // music files together would hold about half a gigabyte, too much for a phone): see A.ensure.
   return Promise.all(keys.map(([k, url]) => fetch(url).then(r => { if (!r.ok) throw new Error(url); return r.arrayBuffer(); })
-    .then(buf => new Promise((res) => A.ctx.decodeAudioData(buf, b => { A.buffers[k] = b; res(); }, () => res())))
+    .then(buf => {
+      if (A.manifest[k] && A.manifest[k].sfx || k.indexOf('sfx:') === 0) return A.decode(k, buf);
+      A.raw[k] = buf;
+      // a track that was asked for before its files arrived starts as soon as they are all here
+      const base = k.split('#')[0];
+      if (A.cur && A.cur.key === base && !A.cur.nodes.length && A.hasFiles(base)) A.music(base, Object.assign({}, A.cur.opt, { restart: true, fade: 0.2 }));
+    })
     .catch(() => {}).then(() => { done++; if (onProgress) onProgress(done / keys.length); })));
+};
+A.decode = function (k, buf) {
+  return new Promise(res => { try { A.ctx.decodeAudioData(buf, b => { A.buffers[k] = b; res(); }, () => res()); } catch (e) { res(); } });
+};
+A.fileKeys = function (key) {
+  const m = A.manifest[key] || {};
+  return (m.url ? [key] : []).concat((m.stems || []).map((_, i) => key + '#' + i));
+};
+A.hasFiles = function (key) { return A.fileKeys(key).every(k => A.buffers[k] || A.raw[k]); };
+// decode a track and its layers (from the kept compressed bytes; decodeAudioData takes a copy)
+A.ensure = function (key) {
+  return Promise.all(A.fileKeys(key).map(k => {
+    if (A.buffers[k] || !A.raw[k]) return null;
+    if (!A.decoding[k]) A.decoding[k] = A.decode(k, A.raw[k].slice(0)).then(() => { delete A.decoding[k]; });
+    return A.decoding[k];
+  }));
+};
+// only the playing track and the one before it stay decoded; the rest can be decoded again from their bytes
+A.evict = function () {
+  const keep = [A.cur && A.cur.key, A.prevKey];
+  for (const k in A.buffers) {
+    if (A.raw[k] && keep.indexOf(k.split('#')[0]) < 0) delete A.buffers[k];
+  }
 };
 
 function startStem(buf, m, gain, when, offset) {
@@ -89,13 +121,22 @@ A.music = function (key, opt) {
     const h = A.heard();
     if (!h[key]) { h[key] = 1; try { localStorage.setItem('yunseul.heard', JSON.stringify(h)); } catch (e) {} }
   }
-  if (A.cur && A.cur.key === key && !opt.restart) return;
-  const fade = opt.fade != null ? opt.fade : 1.2;
-  A.stopMusic(fade);
+  if (A.cur && A.cur.key === key && !opt.restart) { if (A.cur.nodes.length) A.wantKey = null; return; }
   const m = A.manifest[key];
+  // not decoded yet: decode it, and start it then (if it is still the one wanted). The old track plays on meanwhile.
+  if (m && A.hasFiles(key) && !A.fileKeys(key).every(k => A.buffers[k])) {
+    const want = A.wantKey = key;
+    A.ensure(key).then(() => { if (A.wantKey === want) A.music(key, Object.assign({}, opt, { restart: true })); });
+    return;
+  }
+  A.wantKey = null;
+  const fade = opt.fade != null ? opt.fade : 1.2;
+  const prev = A.cur && A.cur.key;
+  A.stopMusic(fade);
+  if (prev && prev !== key) A.prevKey = prev;
   if (!m) return;
   const now = A.ctx.currentTime + 0.05;
-  const cur = { key, nodes: [], layerGains: [], t0: now - (opt.offset || 0), m };
+  const cur = { key, nodes: [], layerGains: [], t0: now - (opt.offset || 0), m, opt };
   const main = A.buffers[key];
   if (main) {
     const n = startStem(main, m, 0, now, opt.offset);
@@ -110,6 +151,7 @@ A.music = function (key, opt) {
   });
   A.cur = cur;
   A.setLayers(A.layers || 0, 0.01);
+  if (cur.nodes.length) A.evict();
 };
 
 A.setLayers = function (n, t) {
@@ -154,6 +196,7 @@ A.spectrum = function (n) {
 };
 
 A.stopMusic = function (fade) {
+  A.wantKey = null;   // a stop also cancels a track that was still being decoded
   if (!A.cur || !A.ctx) return;
   const t = A.ctx.currentTime, f = fade != null ? fade : 1;
   for (const n of A.cur.nodes) {
