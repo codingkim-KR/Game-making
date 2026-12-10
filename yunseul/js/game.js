@@ -24,6 +24,9 @@ const G = {
     else if (this.save.flags && this.save.flags.hasLantern) this.save.flags.frozen = true;   // saves from before the freeze had its own flag
   },
   write() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.save)); } catch (e) {} },
+  // best replay records per room ("방 다시 하기"): { v1: { t: seconds, rw: fewest rewinds } }, kept apart from the story save
+  best() { try { return JSON.parse(localStorage.getItem('yunseul.best') || '{}') || {}; } catch (e) { return {}; } },
+  setBest(b) { try { localStorage.setItem('yunseul.best', JSON.stringify(b)); } catch (e) {} },
 };
 window.YG = G;
 
@@ -85,6 +88,8 @@ class Input {
   pressed(n) { return !!this.cur[n] && !this.prev[n]; }
   down(n) { return !!this.cur[n]; }
 }
+
+const fmtSecs = s => s < 60 ? `${s}초` : `${Math.floor(s / 60)}분 ${s % 60}초`;
 
 // ------------------------------------------------------------------ text helpers
 function fontData(scene, key) { return scene.cache.bitmapFont.get(key).data; }
@@ -385,12 +390,15 @@ class RoomSelect extends Phaser.Scene {
     this.add.rectangle(320, 180, 640, 360, 0x0b0a14, 0.86);
     this.add.nineslice(320, 182, 'atlas', 'panel', 200, 156, 8, 8, 8, 8).setScale(2);
     txt(this, 320, 18, '방 다시 하기', 'g11b', { origin: [0.5, 0.5], tint: 0xfdf3d0 });
+    const best = G.best();
     this.rows = REPLAY_ROOMS.map((id, i) => {
       const def = ROOMS[id], y = 54 + i * 22 + (def.chapter - 1) * 6;
       const first = i === 0 || ROOMS[REPLAY_ROOMS[i - 1]].chapter !== def.chapter;
       const ch = txt(this, 150, y, first ? CH_NAME[def.chapter] : '', 'g9', { origin: [0, 0.5], tint: 0x9babb2 });
       const t = txt(this, 196, y, def.name + (def.boss ? '  ★' : ''), 'g11', { origin: [0, 0.5], tint: 0xc7dcd0 });
       const e = txt(this, 486, y, '메아리 ' + (def.echoes || 0), 'g9', { origin: [1, 0.5], tint: 0x6f6776 });
+      const rec = best[id];
+      if (rec) txt(this, 432, y, '최고 ' + fmtSecs(rec.t), 'g9', { origin: [1, 0.5], tint: 0xc9a85a });
       t.setInteractive({ useHandCursor: true });
       t.on('pointerdown', () => { this.sel = i; this.go(); });
       return { id, ch, t, e };
@@ -525,7 +533,7 @@ class World extends Phaser.Scene {
   init(data) {
     this.roomId = data.room || 'h1';
     this.entryArg = data.entry || null;
-    this.replay = data.replay ? { start: Date.now(), rewinds: 0, catches: 0 } : null;   // post-game "방 다시 하기": a fresh copy of a solved room
+    this.replay = data.replay ? { start: Date.now(), ticks: 0, rewinds: 0, catches: 0 } : null;   // ticks: game time, so fast-forward is no shortcut   // post-game "방 다시 하기": a fresh copy of a solved room
     this.replayEnded = false;
     this.transitioning = false;
     this.roomTime = 0; this.roomCatches = 0; this.nudged = false; this.hintUsed = false;
@@ -1019,7 +1027,7 @@ class World extends Phaser.Scene {
           if (!this.bot) return;
           const r = this.bot.next();
           if (r.done) { this.bot = null; return; }
-          if (r.value.rewind) sim.rewind(); else sim.step(r.value);
+          if (r.value.rewind) sim.rewind(); else { sim.step(r.value); if (this.replay) this.replay.ticks++; }
           this.onEvents();
           if (this.transitioning || this.checkExits()) { this.bot = null; return; }
         }
@@ -1032,6 +1040,7 @@ class World extends Phaser.Scene {
         const act = first && this.pendAct, flash = first && this.pendFlash;
         if (first) { this.pendAct = this.pendFlash = false; first = false; }
         sim.step({ mx: I.cur.mx, my: I.cur.my, act, flash });
+        if (this.replay) this.replay.ticks++;
         this.onEvents();
         if (this.transitioning) return;
         if (this.checkExits()) return;
@@ -1094,10 +1103,14 @@ class World extends Phaser.Scene {
     if (this.replayEnded) return;
     this.replayEnded = true;
     this.bot = null;
-    const r = this.replay, secs = Math.max(1, Math.round((Date.now() - r.start) / 1000));
+    const r = this.replay, secs = Math.max(1, Math.round(r.ticks / 60));
+    const all = G.best(), old = all[this.roomId], fresh = !old || secs < old.t, fewer = !old || r.rewinds < old.rw;
+    all[this.roomId] = { t: fresh ? secs : old.t, rw: fewer ? r.rewinds : old.rw };
+    G.setBest(all);
+    const note = !old ? '첫 기록!' : fresh ? '최고 기록!' : '최고 ' + fmtSecs(old.t);
     AU.sfx('solve', { vol: 0.8 });
     this.time.delayedCall(900, async () => {
-      await this.ui.card('다시 풀었어!', `되감기 ${r.rewinds}번 · 붙잡힘 ${r.catches}번 · ` + (secs < 60 ? `${secs}초` : `${Math.floor(secs / 60)}분 ${secs % 60}초`));
+      await this.ui.card(fresh && old ? '최고 기록!' : '다시 풀었어!', `${fmtSecs(secs)} · 되감기 ${r.rewinds}번 · 붙잡힘 ${r.catches}번 · ${note}`);
       this.leaveReplay();
     });
   }
