@@ -13,7 +13,13 @@ A.init = function () {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   A.ctx = new AC();
-  A.master = A.ctx.createGain(); A.master.gain.value = 1; A.master.connect(A.ctx.destination);
+  // music layers and effects can stack past full scale: a gentle safety limiter keeps the peaks clean.
+  // (the compressor adds about +1.7 dB of automatic makeup gain at these settings, so the master is trimmed to match: levels below -3 dBFS come out unchanged)
+  A.master = A.ctx.createGain(); A.master.gain.value = 0.85;
+  A.limiter = A.ctx.createDynamicsCompressor();
+  A.limiter.threshold.value = -3; A.limiter.knee.value = 2; A.limiter.ratio.value = 16;
+  A.limiter.attack.value = 0.003; A.limiter.release.value = 0.2;
+  A.master.connect(A.limiter); A.limiter.connect(A.ctx.destination);
   A.filter = A.ctx.createBiquadFilter(); A.filter.type = 'lowpass'; A.filter.frequency.value = 20000; A.filter.Q.value = 0.4;
   A.musicBus = A.ctx.createGain(); A.musicBus.gain.value = A.vol.music;
   A.musicBus.connect(A.filter); A.filter.connect(A.master);

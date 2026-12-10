@@ -379,7 +379,25 @@ TRACKS = {
     'forest': (t_forest, 3), 'tower': (t_tower, 3), 'boss': (t_boss, 0), 'final': (t_final, 0), 'memory': (t_memory, 0),
     'ending': (t_ending, 0),
 }
-GAIN = {'title': 0.9, 'home': 0.8, 'night': 0.85, 'bandi': 0.75, 'village': 0.8, 'forest': 0.8, 'tower': 0.8, 'boss': 0.85, 'final': 0.9, 'memory': 0.85, 'ending': 0.9}
+# playback gains, loudness-matched with ffmpeg's EBU R128 meter (track LUFS + 20*log10(gain)):
+# gameplay tracks about -14.5 LUFS before the music volume setting, gentle scenes (night, memory) -15,
+# title/boss/ending a little louder. Stems are scaled with their track so two echo layers stay below about -11.5.
+GAIN = {'title': 0.55, 'home': 0.6, 'night': 0.72, 'bandi': 0.6, 'village': 0.62, 'forest': 0.64, 'tower': 0.72, 'boss': 0.76, 'final': 0.9, 'memory': 0.72, 'ending': 0.71}
+STEM_GAIN = {'village': 0.66, 'forest': 0.68, 'tower': 0.77}
+
+
+def apply_gains():
+    # rewrite only the playback gains in the manifest (no re-render)
+    man_path = os.path.join(OUT, 'manifest.json')
+    man = json.load(open(man_path))
+    for key in TRACKS:
+        if key in man:
+            man[key]['gain'] = GAIN.get(key, 0.85)
+            if 'stems' in man[key]:
+                man[key]['stemGain'] = STEM_GAIN.get(key, 0.85)
+    json.dump(man, open(man_path, 'w'), indent=1)
+    import sfx
+    sfx.write_manifest_js()
 
 
 def build(only=None):
@@ -400,7 +418,7 @@ def build(only=None):
                 y = fn(s)
                 export_loop(y, os.path.join(OUT, f'{key}_s{s}.mp3'), kbps=64)
                 entry['stems'].append(f'assets/audio/{key}_s{s}.mp3')
-            entry['stemGain'] = 0.85
+            entry['stemGain'] = STEM_GAIN.get(key, 0.85)
         man[key] = entry
         print(f'{key}: {le - ls:.1f}s, {time.time() - t0:.1f}s render')
     for key, fn in (('solve', s_solve), ('card', s_card)):
@@ -414,4 +432,7 @@ def build(only=None):
 
 
 if __name__ == '__main__':
-    build(sys.argv[1:] or None)
+    if sys.argv[1:] == ['--gains']:
+        apply_gains()
+    else:
+        build(sys.argv[1:] or None)

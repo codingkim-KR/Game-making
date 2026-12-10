@@ -3,49 +3,49 @@
   "url": "assets/audio/title.mp3",
   "loopStart": 0.25,
   "loopEnd": 76.039478,
-  "gain": 0.9
+  "gain": 0.55
  },
  "village": {
   "url": "assets/audio/village.mp3",
   "loopStart": 0.25,
   "loopEnd": 65.704535,
-  "gain": 0.8,
+  "gain": 0.62,
   "stems": [
    "assets/audio/village_s1.mp3",
    "assets/audio/village_s2.mp3",
    "assets/audio/village_s3.mp3"
   ],
-  "stemGain": 0.85
+  "stemGain": 0.66
  },
  "forest": {
   "url": "assets/audio/forest.mp3",
   "loopStart": 0.25,
   "loopEnd": 72.25,
-  "gain": 0.8,
+  "gain": 0.64,
   "stems": [
    "assets/audio/forest_s1.mp3",
    "assets/audio/forest_s2.mp3",
    "assets/audio/forest_s3.mp3"
   ],
-  "stemGain": 0.85
+  "stemGain": 0.68
  },
  "tower": {
   "url": "assets/audio/tower.mp3",
   "loopStart": 0.25,
   "loopEnd": 60.25,
-  "gain": 0.8,
+  "gain": 0.72,
   "stems": [
    "assets/audio/tower_s1.mp3",
    "assets/audio/tower_s2.mp3",
    "assets/audio/tower_s3.mp3"
   ],
-  "stemGain": 0.85
+  "stemGain": 0.77
  },
  "boss": {
   "url": "assets/audio/boss.mp3",
   "loopStart": 0.25,
   "loopEnd": 42.602948,
-  "gain": 0.85
+  "gain": 0.76
  },
  "final": {
   "url": "assets/audio/final.mp3",
@@ -57,30 +57,30 @@
   "url": "assets/audio/memory.mp3",
   "loopStart": 0.25,
   "loopEnd": 45.25,
-  "gain": 0.85
+  "gain": 0.72
  },
  "ending": {
   "url": "assets/audio/ending.mp3",
   "loopStart": 0.25,
   "loopEnd": 120.25,
-  "gain": 0.9
+  "gain": 0.71
  },
  "home": {
   "url": "assets/audio/home.mp3",
   "loopStart": 0.25,
   "loopEnd": 42.602948,
-  "gain": 0.8
+  "gain": 0.6
  },
  "night": {
   "url": "assets/audio/night.mp3",
   "loopStart": 0.25,
   "loopEnd": 49.90517,
-  "gain": 0.85
+  "gain": 0.72
  },
  "bandi": {
   "url": "assets/audio/bandi.mp3",
   "loopStart": 0.25,
   "loopEnd": 27.678571,
-  "gain": 0.75
+  "gain": 0.6
  }
 }
