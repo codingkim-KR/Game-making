@@ -565,6 +565,9 @@ class World extends Phaser.Scene {
     const id = this.roomId, def = ROOMS[id];
     this.def = def;
     if (!this.replay) { G.save.room = id; G.save.entry = this.entryArg; G.write(); }
+    // a reload in the middle of the prologue's first half (before the clock struck twelve) plays it again,
+    // instead of leaving the house unfrozen with the door shut
+    if (id === 'h1' && !this.replay && G.save.seen.prologue && !G.save.flags.frozen) delete G.save.seen.prologue;
     const cam = this.cameras.main;
     cam.setZoom(2).centerOn(PW / 2, PH / 2);
     cam.setBackgroundColor('#0b0a14');
