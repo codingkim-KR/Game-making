@@ -225,7 +225,7 @@ class Title extends Phaser.Scene {
       const v = Math.sin(this.t * p.sp * 2.2 + p.ph);
       p.s.setAlpha(Math.max(0, v) ** 3);
     }
-    if (this.logo) this.logo.y += Math.sin(this.t * 1.1) * 0.03;
+    if (this.logo) this.logo.y += Math.sin(this.t * 1.1) * 0.03 * Math.min(dt, 50) / 16.67;
     this.input2.poll();
     const I = this.input2;
     if (this.state === 'press' && (I.pressed('act') || I.pressed('pause'))) this.openMenu();
@@ -506,6 +506,7 @@ class World extends Phaser.Scene {
     this.roomTime = 0; this.roomCatches = 0; this.nudged = false; this.hintUsed = false;
     // the scene object is reused for every room: per-room state starts fresh here
     this.hintN = 0; this.holdR = 0; this.holdDone = false; this.stepPhase = -1; this.uiWasBusy = false; this.bot = null;
+    this.pendAct = false; this.pendFlash = false;
   }
   create() {
     const id = this.roomId, def = ROOMS[id];
@@ -578,7 +579,7 @@ class World extends Phaser.Scene {
       alpha: { start: 1, end: 0 }, blendMode: 'ADD', emitting: false }).setDepth(D.GLOW + 2);
 
     this.acc = 0;
-    this.tick = 0;
+    this.tick = 0; this.animAcc = 0;
     this.cutscene = false;
     this.paused = false;
     this.lastEchoCount = 0;
@@ -921,16 +922,20 @@ class World extends Phaser.Scene {
     const dt = Math.min(delta, 50);
     this.inp.poll();
     const I = this.inp;
-    this.tick++;
+    // animation clock in 60 Hz steps, whatever the screen's refresh rate (flames, walk cycles and blinks keep their pace)
+    this.animAcc += Math.min(delta, 100);
+    const ticks = Math.floor(this.animAcc / (1000 / 60)); this.tick += ticks; this.animAcc -= ticks * (1000 / 60);
     if (this.flashPose > 0) this.flashPose -= dt / 16.67;
     if (!this.uiReady) return;
     const uiBusy = this.ui.busy(), uiWasBusy = this.uiWasBusy;
     if (!this.replay && !['pause', 'keys', 'settings'].includes(this.ui.state)) G.save.play = (G.save.play || 0) + dt;   // play time, menus excluded
     this.uiWasBusy = uiBusy;
+    if (this.cutscene || this.transitioning || uiBusy || uiWasBusy) this.pendAct = this.pendFlash = false;
     if (!this.cutscene && !this.transitioning && !uiBusy && !uiWasBusy) {
       if (I.pressed('pause')) { this.ui.openPause(); }
       else if (I.pressed('hint')) { this.hintUsed = true; this.showHint(); }
       else { this.gameplay(dt, I); this.footsteps(I); }
+      if (I.pressed('pause') || I.pressed('hint')) this.pendAct = this.pendFlash = false;
       // a gentle nudge toward the hint key when the player seems stuck (once per visit)
       if (!this.hintUsed && !this.nudged && (this.def.hints || []).length && !G.save.solved[this.roomId]) {
         this.roomTime = (this.roomTime || 0) + dt;
@@ -956,12 +961,16 @@ class World extends Phaser.Scene {
     const sim = this.sim;
     // retry / undo / rewind (edge triggered)
     if (I.down('retry')) { this.holdR = (this.holdR || 0) + dt; if (this.holdR > 900 && !this.holdDone) { this.holdDone = true; if (sim.echoes.length) { sim.clearEchoes(); this.onEvents(); this.ui.toast('메아리를 모두 지웠어'); AU.sfx('undo'); } } }
-    else { if (this.holdR > 0 && !this.holdDone) { sim.retry(); this.onEvents(); AU.sfx('retry'); this.flashFx(0x9fb8ff); } this.holdR = 0; this.holdDone = false; }
+    else { if (this.holdR > 0 && !this.holdDone) { this.pendAct = this.pendFlash = false; sim.retry(); this.onEvents(); AU.sfx('retry'); this.flashFx(0x9fb8ff); } this.holdR = 0; this.holdDone = false; }
     if (I.pressed('undo') && sim.maxEchoes) { if (sim.undoEcho()) { this.onEvents(); AU.sfx('undo'); this.ui.toast('마지막 메아리를 지웠어'); } }
     if (I.pressed('rewind') && sim.maxEchoes) {
+      this.pendAct = this.pendFlash = false;
       if (sim.rewind()) this.onEvents();
       return;
     }
+    // On a 120/144 Hz screen many frames run no sim tick: a press is held here until a tick uses it, never dropped
+    if (I.pressed('act')) this.pendAct = true;
+    if (I.pressed('flash')) this.pendFlash = true;
     const steps = I.down('fast') || this.botFast ? 4 : 1;
     this.acc += dt;
     let first = true;
@@ -982,8 +991,9 @@ class World extends Phaser.Scene {
     while (this.acc >= 1000 / 60) {
       this.acc -= 1000 / 60;
       for (let s = 0; s < steps; s++) {
-        sim.step({ mx: I.cur.mx, my: I.cur.my, act: first && I.pressed('act'), flash: first && I.pressed('flash') });
-        first = false;
+        const act = first && this.pendAct, flash = first && this.pendFlash;
+        if (first) { this.pendAct = this.pendFlash = false; first = false; }
+        sim.step({ mx: I.cur.mx, my: I.cur.my, act, flash });
         this.onEvents();
         if (this.transitioning) return;
         if (this.checkExits()) return;
