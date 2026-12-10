@@ -1,0 +1,143 @@
+/* 윤슬 — story, dialogue and cutscene scripts.
+   Commands are run by the cutscene runner in game.js:
+   ['say', who, expr, text]  ['narr', text]  ['wait', ms]  ['walk', actor, tx, ty]  ['face', actor, dir]
+   ['actor', id, kind, tx, ty, dir]  ['hide', id]  ['emote', actor, kind]  ['music', key]  ['stopMusic', s]
+   ['sfx', key]  ['fadeout', ms]  ['fadein', ms]  ['shake', ms, k]  ['flash', ms, hex]  ['card', title, sub]
+   ['ambient', hex, ms]  ['freeze', actorId]  ['unfreeze', actorId]  ['flag', name]  ['bandi', 'show'|'hide']
+   ['goto', room, tx, ty, dir]  ['call', name, ...args]  ['tint', hex, ms] */
+(function (root) {
+'use strict';
+
+const NAMES = { hanui: '하늬', grand: '할아버지', bandi: '반디', shadow: '자정의 그림자', baker: '덕배 아저씨', granny: '순자 할머니',
+  boy: '도윤', girl: '서아', sailor: '미루 언니', cat: '누룽지', owl: '바람지기 부엉이' };
+const VOICE = { hanui: 620, grand: 330, bandi: 900, shadow: 180, baker: 300, granny: 520, boy: 700, girl: 760, sailor: 560, owl: 240 };
+
+const SCENES = {
+  // ------------------------------------------------------------------ prologue (h1, grandfather's house)
+  prologue: [
+    ['music', 'night', 2.5],
+    ['ambient', 0x3a3a6e, 0],
+    ['wait', 600],
+    ['card', '윤슬', '새벽을 켜는 아이'],
+    ['fadein', 1600],
+    ['narr', '작은 섬마을, 등대지기 할아버지의 집.\n자정을 조금 앞둔 밤이었다.'],
+    ['say', 'grand', 'closed', '…콜록, 콜록.'],
+    ['say', 'hanui', 'sad', '할아버지, 괜찮아요? 물 더 떠 올까요?'],
+    ['say', 'grand', 'normal', '괜찮다마다. 바닷바람이 목에 좀 걸린 게지.'],
+    ['say', 'hanui', 'sad', '…내일 아침 배, 꼭 타야 해요?'],
+    ['say', 'grand', 'normal', '뭍에 있는 큰 병원에 다녀와야 한단다.\n의사 선생님이 그러라는구나.'],
+    ['say', 'hanui', 'determined', '그럼 등대는요? 할아버지 없으면\n누가 등대에 불을 켜요?'],
+    ['say', 'grand', 'smile', '허허. 등대 불이 며칠 쉰다고\n바다가 길을 잃지는 않는단다.'],
+    ['say', 'grand', 'normal', '그보다 하늬야. 아침이 오면 바다를 보렴.\n해가 물결 위에 부서지면서 반짝반짝 빛나지.'],
+    ['say', 'grand', 'smile', '그걸 윤슬이라고 한단다.\n할아버지가 세상에서 제일 좋아하는 거야.'],
+    ['say', 'hanui', 'sad', '……'],
+    ['say', 'hanui', 'sad', '난 아침 같은 거, 안 왔으면 좋겠어요.'],
+    ['wait', 500],
+    ['say', 'grand', 'closed', '…그래. 실은 할아버지도 조금은,\n그런 마음이란다.'],
+    ['stopMusic', 2.5],
+    ['wait', 900],
+    ['call', 'chime'],
+    ['wait', 400],
+    ['freeze', 'grand'],
+    ['ambient', 0x2a3a78, 1200],
+    ['wait', 1400],
+    ['say', 'hanui', 'surprise', '…할아버지?'],
+    ['walk', 'hanui', 8, 5],
+    ['say', 'hanui', 'surprise', '할아버지! 왜 그래요? 대답 좀 해 봐요!'],
+    ['wait', 600],
+    ['call', 'lanternWake'],
+    ['wait', 700],
+    ['music', 'bandi', 1.5],
+    ['say', 'bandi', 'worry', '으앗, 차가워! 시간이… 시간이 멈춰 버렸잖아!'],
+    ['face', 'hanui', 'l'],
+    ['emote', 'hanui', '!'],
+    ['say', 'hanui', 'surprise', '누, 누구야?!'],
+    ['say', 'bandi', 'normal', '나는 반디. 등대 불꽃의 마지막 불씨야.\n너희 할아버지가 매일 밤 나를 돌봐 줬지.'],
+    ['say', 'bandi', 'worry', '방금 누군가의 간절한 소원이 자정을 붙잡았어.\n"내일이 오지 않게 해 주세요" 하는 소원이.'],
+    ['say', 'bandi', 'worry', '그 바람에 등대 불이 꺼지고,\n온 섬의 시간이 얼어붙었어.'],
+    ['say', 'hanui', 'sad', '그럼… 할아버지도 계속 이대로야?'],
+    ['say', 'bandi', 'normal', '등대 꼭대기에서 불을 다시 켜면 돼.\n그러면 새벽이 다시 찾아올 거야.'],
+    ['say', 'bandi', 'normal', '그리고 멈춘 시간 속에서는 신기한 일이 생겨.\n네가 걸었던 발자국이 "메아리"로 남거든.'],
+    ['say', 'bandi', 'happy', '나는 네 등불 속에 있을게.\n함께 가자. 내가 길을 알려 줄게!'],
+    ['say', 'hanui', 'determined', '…알았어.'],
+    ['face', 'hanui', 'r'],
+    ['say', 'hanui', 'determined', '할아버지, 조금만 기다려요.\n제가 꼭 아침을 데려올게요.'],
+    ['call', 'takeLantern'],
+    ['flag', 'hasLantern'],
+    ['music', 'home', 2],
+    ['say', 'bandi', 'normal', '등대는 마을 동쪽 부두를 지나,\n절벽 숲 너머에 있어. 가자!'],
+    ['say', 'bandi', 'normal', '[방향키]로 걷고, [Z]로 살펴볼 수 있어.\n문은 아래쪽이야.'],
+  ],
+  grandTalk: [
+    ['say', 'hanui', 'sad', '숨을 들이쉬던 그대로 멈춰 있어.'],
+    ['say', 'bandi', 'normal', '걱정 마. 시간이 멈춘 동안에는\n아프지도, 나빠지지도 않아.'],
+  ],
+  clockTalk: [['say', 'hanui', 'normal', '열두 시 정각에서 바늘이 멈췄어.\n추도 꼼짝하지 않아.']],
+  photoTalk: [['say', 'hanui', 'smile', '등대 앞에서 할아버지랑 찍은 사진.\n내가 일곱 살 때였나?']],
+
+  // ------------------------------------------------------------------ chapter 1
+  ch1_v1: [
+    ['card', '1장', '멈춘 새벽'],
+    ['say', 'hanui', 'surprise', '바람도, 파도 소리도 안 들려.\n정말로 다 멈췄구나.'],
+    ['say', 'bandi', 'normal', '저기 대문 보여? 앞에 있는 발판을\n누군가 밟고 있는 동안에만 열려.'],
+    ['say', 'hanui', 'normal', '내가 밟고 있으면\n문까지 갈 수가 없잖아.'],
+    ['say', 'bandi', 'happy', '그래서 메아리가 있는 거지!\n발판 위에 서서 [C]를 눌러 봐.'],
+    ['say', 'bandi', 'normal', '이곳의 시간이 처음으로 되감기고,\n방금까지의 너는 메아리가 되어 똑같이 움직일 거야.'],
+  ],
+  firstRewind: [
+    ['say', 'bandi', 'happy', '봤지? 저 아이가 방금 전의 너야.\n네가 했던 그대로 따라 할 거야.'],
+    ['say', 'bandi', 'normal', '메아리가 발판을 밟아 주는 동안\n이번엔 네가 문으로 가!'],
+  ],
+  ch1_v2: [
+    ['say', 'hanui', 'sad', '순자 할머니…\n빗자루를 든 채로 굳어 버렸어.'],
+    ['say', 'bandi', 'normal', '이번엔 메아리가 둘이나 필요하겠는걸.\n머리 위의 등불 개수가 남은 메아리 수야.'],
+    ['say', 'bandi', 'normal', '실수하면 [V]로 마지막 메아리를 지울 수 있어.\n[R]은 메아리는 두고 지금 시도만 다시 하는 거고.'],
+  ],
+  ch1_v3: [
+    ['say', 'bandi', 'normal', '우물 광장이야. 저 레버는 왼쪽 문과\n오른쪽 문을 번갈아 여닫아.'],
+    ['say', 'hanui', 'normal', '하나가 열리면 하나가 닫히는 거네.'],
+    ['say', 'bandi', 'normal', '메아리는 기억한 순간에 정확히 레버를 당겨.\n타이밍을 잘 맞춰 봐.'],
+  ],
+  ch1_v4: [
+    ['say', 'hanui', 'smile', '덕배 아저씨네 빵집이다.\n…멈춰 있어도 빵 냄새는 나는 것 같아.'],
+    ['say', 'bandi', 'normal', '골목 가로등은 등불의 빛으로 켤 수 있어.\n[X]를 눌러 봐. 다만 금방 꺼져.'],
+    ['say', 'bandi', 'normal', '세 가로등이 한꺼번에 켜져 있어야\n문이 열린대.'],
+  ],
+  ch1_v5: [
+    ['music', 'boss', 1],
+    ['say', 'hanui', 'surprise', '저게… 파도야?'],
+    ['say', 'bandi', 'worry', '멈춘 파도야! 시간의 그림자가 깃들어서\n부두를 통째로 막고 있어.'],
+    ['say', 'bandi', 'worry', '가끔 물보라를 쏟아내니까 조심해.\n바닥이 반짝이면 곧 덮친다는 뜻이야!'],
+    ['say', 'bandi', 'normal', '안개 종 세 개를 한꺼번에 울리면\n파도를 깨울 수 있을 거야. [X]로 울릴 수 있어.'],
+  ],
+  ch1_win: [
+    ['music', 'memory', 1.5],
+    ['say', 'bandi', 'happy', '해냈어! 파도가 다시 바다로 돌아갔어.'],
+    ['say', 'hanui', 'normal', '…할아버지랑 이 부두에서 낚시하던 생각이 나.'],
+    ['call', 'memory', 'm1'],
+  ],
+  // memories: shown on a warm-tinted stage
+  m1: [
+    ['narr', '— 기억 하나 —'],
+    ['say', 'grand', 'smile', '하늬야, 저기 봐라.\n해가 막 고개를 내밀었지?'],
+    ['say', 'hanui', 'smile', '바다가 반짝반짝해요! 별이 떨어졌어요!'],
+    ['say', 'grand', 'smile', '허허, 별이 아니라 윤슬이란다.\n햇살이 물결에 부서져서 생기는 빛이지.'],
+    ['say', 'grand', 'normal', '밤이 아무리 길어도,\n아침은 꼭 이렇게 인사를 하러 온단다.'],
+  ],
+  // talk lines for frozen villagers & props
+  talk_granny: [['say', 'hanui', 'sad', '순자 할머니는 새벽마다 골목을 쓸어요.\n오늘도 제일 먼저 나오셨나 봐.']],
+  talk_kids: [['say', 'hanui', 'smile', '도윤이랑 서아가 한밤중에 연을 날리고 있었네.\n…내일 아침에 혼나겠다.']],
+  talk_baker: [['say', 'hanui', 'smile', '덕배 아저씨는 첫 배 손님들에게\n갓 구운 빵을 나눠 주셔.'], ['say', 'bandi', 'happy', '아침이 오면 나도 한 입만…!'], ['say', 'hanui', 'normal', '불씨도 빵을 먹어?']],
+  talk_sailor: [['say', 'hanui', 'sad', '미루 언니가 아침 배를 준비하다 멈췄어.\n…할아버지가 탈 배.']],
+  talk_cat: [['say', 'hanui', 'smile', '누룽지! 생선 훔치다 딱 걸린 자세야.']],
+  sign_village: [['say', 'none', '', '← 등대지기 집     부두 →']],
+};
+
+// first-visit scene per room, and solve scene
+const ROOM_ENTER = { h1: 'prologue', v1: 'ch1_v1', v2: 'ch1_v2', v3: 'ch1_v3', v4: 'ch1_v4', v5: 'ch1_v5' };
+const ROOM_SOLVE = { v5: 'ch1_win' };
+const TALK = { grand: 'grandTalk', clock: 'clockTalk', photo: 'photoTalk', granny: 'talk_granny', kids: 'talk_kids', baker: 'talk_baker',
+  sailor: 'talk_sailor', cat: 'talk_cat', sign_village: 'sign_village' };
+
+root.STORY = { NAMES, VOICE, SCENES, ROOM_ENTER, ROOM_SOLVE, TALK };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
