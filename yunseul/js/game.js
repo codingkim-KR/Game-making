@@ -64,7 +64,8 @@ class Input {
     if (this.touch.mx || this.touch.my) { mx += this.touch.mx; my += this.touch.my; }
     c.mx = Math.max(-1, Math.min(1, mx)); c.my = Math.max(-1, Math.min(1, my));
     c.mUp = c.my < -0.5; c.mDown = c.my > 0.5; c.mLeft = c.mx < -0.5; c.mRight = c.mx > 0.5;
-    this.prev = this.cur; this.cur = c;
+    // a scene's first poll treats whatever is already held as old, so the press that opened it does not act again
+    this.prev = this.fresh === false ? this.cur : c; this.fresh = false; this.cur = c;
   }
   pressed(n) { return !!this.cur[n] && !this.prev[n]; }
   down(n) { return !!this.cur[n]; }
@@ -336,7 +337,19 @@ class World extends Phaser.Scene {
     this.fg = this.add.image(0, 0, 'fg_' + id).setOrigin(0).setDepth(D.FG);
     this.fgKey = 'fg_' + id;
 
+    // coming back in through this room's own way out means it was solved already (keeps its doors open)
+    const ent = this.entryArg;
+    if (ent && !G.save.solved[id] && def.solveExit) {
+      const side = ent.x <= 4 ? 'w' : ent.x >= PW - 4 ? 'e' : ent.y <= 5 ? 'n' : ent.y >= PH - 3 ? 's' : null;
+      if (side === def.solveExit) { G.save.solved[id] = true; G.write(); }
+    }
     this.sim = new S.RoomSim(def, { solved: !!G.save.solved[id], flags: G.save.flags, entry: this.entryArg });
+    // an entry point that is blocked (say, an old save after a map change) falls back to the room's start
+    if (ent && this.sim.boxHitsSolid(this.sim.player.x, this.sim.player.y, false)) {
+      this.sim.entry = { x: def.start[0] * T + 8, y: def.start[1] * T + 10, dir: def.startDir || 'd' };
+      this.sim.resetLoop(true); this.sim.takeEvents();
+      G.save.entry = null; G.write();
+    }
     this.trailG = this.add.graphics().setDepth(D.TRAIL);
     this.coneG = this.add.graphics().setDepth(D.CONE);
     this.beamG = this.add.graphics().setDepth(D.BEAM).setBlendMode(ADD);
@@ -707,7 +720,7 @@ class World extends Phaser.Scene {
         const a = -Math.PI / 2 + ph * Math.PI * 2;
         g.lineStyle(1.5, 0xfdf3d0, 1).lineBetween(cx, cy, cx + Math.cos(a) * R, cy + Math.sin(a) * R);
         g.lineStyle(1, 0x9babb2, 0.9).strokeCircle(cx, cy, R + 1);
-      } else if (o.type === 'mirror' && o.spring && o.m !== o.base) {
+      } else if (o.type === 'mirror' && o.spring && o.m !== o.base && !sim.bossDown) {
         const left = 1 - (sim.t - o.springT) / o.spring, cx = r.x, cy = r.y - 16;
         g.fillStyle(0x14101e, 0.7).fillCircle(cx, cy, 5);
         g.fillStyle(left < 0.3 ? 0xff6b6b : 0xfbff86, 0.95);
@@ -724,7 +737,9 @@ class World extends Phaser.Scene {
     this.tick++;
     if (this.flashPose > 0) this.flashPose -= dt / 16.67;
     if (!this.uiReady) return;
-    if (!this.cutscene && !this.transitioning && !this.ui.busy()) {
+    const uiBusy = this.ui.busy(), uiWasBusy = this.uiWasBusy;
+    this.uiWasBusy = uiBusy;
+    if (!this.cutscene && !this.transitioning && !uiBusy && !uiWasBusy) {
       if (I.pressed('pause')) { this.ui.openPause(); }
       else if (I.pressed('hint')) { this.hintUsed = true; this.showHint(); }
       else this.gameplay(dt, I);
@@ -1505,6 +1520,7 @@ class UI extends Phaser.Scene {
   // ---- pause menu
   openPause() {
     this.state = 'pause';
+    this.pauseFrame = this.game.loop.frame;   // the key that opened it must not also act on it
     AU.muffle(true);
     AU.sfx('pause');
     this.pbg = this.add.rectangle(320, 180, 640, 360, 0x0b0a14, 0.72).setDepth(40);
@@ -1525,10 +1541,11 @@ class UI extends Phaser.Scene {
   }
   prefresh() { this.ptexts.forEach((t, i) => t.setTint(i === this.psel ? 0xfbff86 : 0xc7dcd0)); }
   pauseUpdate(I) {
+    if (this.game.loop.frame === this.pauseFrame) return;
     if (I.pressed('mUp')) { this.psel = (this.psel + this.pitems.length - 1) % this.pitems.length; this.prefresh(); AU.sfx('tick'); }
     if (I.pressed('mDown')) { this.psel = (this.psel + 1) % this.pitems.length; this.prefresh(); AU.sfx('tick'); }
     if (I.pressed('act')) { AU.sfx('select'); this.pitems[this.psel][1](); }
-    else if (I.pressed('pause')) this.closePause();
+    else if (I.pressed('pause') || I.pressed('back')) { AU.sfx('tick'); this.closePause(); }
   }
   openKeys() {
     this.state = 'keys';
@@ -1644,7 +1661,7 @@ class Settings extends Phaser.Scene {
     G.saveSettings();
     this.scene.stop();
     if (this.from === 'Title') this.scene.resume('Title');
-    else { const ui = this.scene.get('UI'); if (ui) ui.state = null; }
+    else { const ui = this.scene.get('UI'); if (ui) { ui.state = null; ui.openPause(); } }
   }
   update() {
     this.inp.poll();
