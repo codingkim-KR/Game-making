@@ -1593,6 +1593,7 @@ class UI extends Phaser.Scene {
     this.timer = txt(this, 630, 30, '', 'g9', { origin: [1, 0], tint: 0x9babb2 });
     this.keys = txt(this, 320, 350, '', 'g9', { origin: [0.5, 1], tint: 0x9babb2 });
     this.slots = [];
+    this.tl = null; this.tlKey = null; this.tlSim = null; this.dodge = {}; this.keyRoom = null;   // reset what a previous visit left behind
     this.toastText = txt(this, 320, 40, '', 'g11', { origin: [0.5, 0.5], tint: 0xfdf3d0 }).setAlpha(0);
     // dialogue
     this.dlg = this.add.container(0, 0).setVisible(false).setDepth(20);
@@ -1667,8 +1668,8 @@ class UI extends Phaser.Scene {
     const sim = w.sim;
     if (!show || !sim.echoes.length) return;
     const key = w.roomId + ':' + sim.echoes.map(e => e.id).join(',');
-    if (this.tlKey !== key) {
-      this.tlKey = key;
+    if (this.tlKey !== key || this.tlSim !== sim) {
+      this.tlKey = key; this.tlSim = sim;
       this.tlMarks = sim.echoes.map(e => { const r = e.rec, out = []; for (let t = 0; t < r.n; t++) if (r.fl[t] & 3) out.push([t, r.fl[t] & 3]); return { n: r.n, out }; });
     }
     const span = Math.max(600, sim.t + 60, ...this.tlMarks.map(m => m.n + 30));
