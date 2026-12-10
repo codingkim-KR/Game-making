@@ -138,6 +138,7 @@ class Boot extends Phaser.Scene {
 // ================================================================== Title
 class Title extends Phaser.Scene {
   constructor() { super('Title'); }
+  init(data) { this.back = data || {}; this.confirmNew = false; this.credText = null; }
   create() {
     this.cameras.main.fadeIn(900, 8, 8, 16);
     let ended = false;
@@ -166,7 +167,10 @@ class Title extends Phaser.Scene {
     this.foot = txt(this, 8, 352, 'v1.0 · 음악·그림·코드 모두 직접 제작', 'g9', { origin: [0, 1], tint: 0x9a8aa8 });
     this.input.on('pointerdown', (p) => { if (this.state === 'press') this.openMenu(); });
     this.t = 0;
+    this.ended = ended;
+    if (this.back.roomSelect) { this.openMenu(); this.openRooms(); }
   }
+  openRooms() { if (this.credText) this.credits(); this.scene.launch('RoomSelect'); this.scene.pause(); }
   openMenu() {
     AU.init(); if (AU.ctx && AU.ctx.state !== 'running') AU.ctx.resume();
     AU.music('title', { fade: 0.5, fadeIn: 2 });
@@ -174,13 +178,15 @@ class Title extends Phaser.Scene {
     this.press.destroy();
     const items = [];
     if (G.hasSave()) items.push(['이어하기', () => this.start(false)]);
+    if (this.ended) items.push(['방 다시 하기', () => this.openRooms()]);
     items.push(['처음부터', () => this.start(true)]);
     items.push(['설정', () => this.scene.launch('Settings', { from: 'Title' }) && this.scene.pause()]);
     items.push(['음악실', () => { if (this.credText) this.credits(); this.scene.launch('MusicRoom'); this.scene.pause(); }]);
     items.push(['만든 이', () => this.credits()]);
     this.items = items;
     this.sel = 0;
-    this.menuTexts = items.map((it, i) => txt(this, 320, 236 + i * 22, it[0], 'g11', { origin: [0.5, 0.5], tint: 0xc7dcd0 }));
+    const gap = items.length > 5 ? 20 : 22, y0 = items.length > 5 ? 228 : 236;
+    this.menuTexts = items.map((it, i) => txt(this, 320, y0 + i * gap, it[0], 'g11', { origin: [0.5, 0.5], tint: 0xc7dcd0 }));
     this.cursor = this.add.image(0, 0, 'atlas', 'cursor').setScale(2);
     this.menuTexts.forEach((t, i) => { t.setInteractive({ useHandCursor: true }); t.on('pointerdown', () => { this.sel = i; this.choose(); }); t.on('pointerover', () => { this.sel = i; }); });
     this.refresh();
@@ -249,6 +255,7 @@ class MusicRoom extends Phaser.Scene {
   constructor() { super('MusicRoom'); }
   create() {
     this.inp = new Input(this);
+    this.closing = false;   // scene objects are reused between visits
     const heard = AU.heard();
     heard.title = 1;
     this.add.rectangle(320, 180, 640, 360, 0x0b0a14, 0.86);
@@ -343,6 +350,66 @@ class MusicRoom extends Phaser.Scene {
   }
 }
 
+// ================================================================== Room select (after the ending: replay any puzzle room from scratch)
+const REPLAY_ROOMS = ['v1', 'v2', 'v3', 'v4', 'v5', 'f1', 'f2', 'f3', 'f4', 'l1', 'l2', 'l3'];
+class RoomSelect extends Phaser.Scene {
+  constructor() { super('RoomSelect'); }
+  create() {
+    this.inp = new Input(this);
+    this.leaving = false;   // scene objects are reused between visits
+    this.add.rectangle(320, 180, 640, 360, 0x0b0a14, 0.86);
+    this.add.nineslice(320, 182, 'atlas', 'panel', 200, 156, 8, 8, 8, 8).setScale(2);
+    txt(this, 320, 18, '방 다시 하기', 'g11b', { origin: [0.5, 0.5], tint: 0xfdf3d0 });
+    this.rows = REPLAY_ROOMS.map((id, i) => {
+      const def = ROOMS[id], y = 54 + i * 22 + (def.chapter - 1) * 6;
+      const first = i === 0 || ROOMS[REPLAY_ROOMS[i - 1]].chapter !== def.chapter;
+      const ch = txt(this, 150, y, first ? CH_NAME[def.chapter] : '', 'g9', { origin: [0, 0.5], tint: 0x9babb2 });
+      const t = txt(this, 196, y, def.name + (def.boss ? '  ★' : ''), 'g11', { origin: [0, 0.5], tint: 0xc7dcd0 });
+      const e = txt(this, 486, y, '메아리 ' + (def.echoes || 0), 'g9', { origin: [1, 0.5], tint: 0x6f6776 });
+      t.setInteractive({ useHandCursor: true });
+      t.on('pointerdown', () => { this.sel = i; this.go(); });
+      return { id, ch, t, e };
+    });
+    this.cursor = this.add.image(0, 0, 'atlas', 'cursor').setScale(2);
+    const touch = this.sys.game.device.input.touch;
+    const back = txt(this, 320, 346, touch ? '여기를 눌러 돌아가기' : '[Z] 시작   [Esc] 돌아가기   · 이야기 저장은 그대로 남아요', 'g9', { origin: [0.5, 0.5], tint: 0x9babb2 });
+    back.setInteractive({ useHandCursor: true }); back.on('pointerdown', () => this.close());
+    this.sel = 0;
+    this.refresh();
+  }
+  refresh() {
+    this.rows.forEach((r, i) => r.t.setTint(i === this.sel ? 0xfbff86 : 0xc7dcd0));
+    const r = this.rows[this.sel];
+    this.cursor.setPosition(r.t.x - 14, r.t.y);
+  }
+  go() {
+    if (this.leaving) return;
+    this.leaving = true;
+    AU.sfx('select');
+    AU.stopMusic(0.8);
+    const id = this.rows[this.sel].id;
+    G.load();   // the story save (flags, seen scenes) is read but not moved: a replay never writes its room into it
+    this.cameras.main.fadeOut(600, 8, 8, 16);
+    this.cameras.main.once('camerafadeoutcomplete', () => { this.scene.stop('Title'); this.scene.start('World', { room: id, replay: true }); });
+  }
+  close() {
+    if (this.leaving) return;
+    this.leaving = true;
+    AU.sfx('tick');
+    this.scene.stop();
+    this.scene.resume('Title');
+  }
+  update() {
+    this.inp.poll();
+    const I = this.inp;
+    if (this.leaving) return;
+    if (I.pressed('mUp')) { this.sel = (this.sel + this.rows.length - 1) % this.rows.length; AU.sfx('tick'); this.refresh(); }
+    if (I.pressed('mDown')) { this.sel = (this.sel + 1) % this.rows.length; AU.sfx('tick'); this.refresh(); }
+    if (I.pressed('act')) this.go();
+    else if (I.pressed('pause') || I.pressed('back')) this.close();
+  }
+}
+
 
 // ================================================================== Ending (narration, credits, the spring letter)
 class Ending extends Phaser.Scene {
@@ -433,13 +500,17 @@ class World extends Phaser.Scene {
   init(data) {
     this.roomId = data.room || 'h1';
     this.entryArg = data.entry || null;
+    this.replay = data.replay ? { start: Date.now(), rewinds: 0, catches: 0 } : null;   // post-game "방 다시 하기": a fresh copy of a solved room
+    this.replayEnded = false;
     this.transitioning = false;
     this.roomTime = 0; this.roomCatches = 0; this.nudged = false; this.hintUsed = false;
+    // the scene object is reused for every room: per-room state starts fresh here
+    this.hintN = 0; this.holdR = 0; this.holdDone = false; this.stepPhase = -1; this.uiWasBusy = false; this.bot = null;
   }
   create() {
     const id = this.roomId, def = ROOMS[id];
     this.def = def;
-    G.save.room = id; G.save.entry = this.entryArg; G.write();
+    if (!this.replay) { G.save.room = id; G.save.entry = this.entryArg; G.write(); }
     const cam = this.cameras.main;
     cam.setZoom(2).centerOn(PW / 2, PH / 2);
     cam.setBackgroundColor('#0b0a14');
@@ -454,11 +525,11 @@ class World extends Phaser.Scene {
 
     // coming back in through this room's own way out means it was solved already (keeps its doors open)
     const ent = this.entryArg;
-    if (ent && !G.save.solved[id] && def.solveExit) {
+    if (ent && !this.replay && !G.save.solved[id] && def.solveExit) {
       const side = ent.x <= 4 ? 'w' : ent.x >= PW - 4 ? 'e' : ent.y <= 5 ? 'n' : ent.y >= PH - 3 ? 's' : null;
       if (side === def.solveExit) { G.save.solved[id] = true; G.write(); }
     }
-    this.sim = new S.RoomSim(def, { solved: !!G.save.solved[id], flags: G.save.flags, entry: this.entryArg });
+    this.sim = new S.RoomSim(def, { solved: !this.replay && !!G.save.solved[id], flags: G.save.flags, entry: this.entryArg });
     // an entry point that is blocked (say, an old save after a map change) falls back to the room's start
     if (ent && this.sim.boxHitsSolid(this.sim.player.x, this.sim.player.y, false)) {
       this.sim.entry = { x: def.start[0] * T + 8, y: def.start[1] * T + 10, dir: def.startDir || 'd' };
@@ -854,7 +925,7 @@ class World extends Phaser.Scene {
     if (this.flashPose > 0) this.flashPose -= dt / 16.67;
     if (!this.uiReady) return;
     const uiBusy = this.ui.busy(), uiWasBusy = this.uiWasBusy;
-    if (!['pause', 'keys', 'settings'].includes(this.ui.state)) G.save.play = (G.save.play || 0) + dt;   // play time, menus excluded
+    if (!this.replay && !['pause', 'keys', 'settings'].includes(this.ui.state)) G.save.play = (G.save.play || 0) + dt;   // play time, menus excluded
     this.uiWasBusy = uiBusy;
     if (!this.cutscene && !this.transitioning && !uiBusy && !uiWasBusy) {
       if (I.pressed('pause')) { this.ui.openPause(); }
@@ -898,6 +969,7 @@ class World extends Phaser.Scene {
       while (this.acc >= 1000 / 60) {
         this.acc -= 1000 / 60;
         for (let s = 0; s < steps; s++) {
+          if (!this.bot) return;
           const r = this.bot.next();
           if (r.done) { this.bot = null; return; }
           if (r.value.rewind) sim.rewind(); else sim.step(r.value);
@@ -936,6 +1008,13 @@ class World extends Phaser.Scene {
   checkExits() {
     const sim = this.sim, P = sim.player;
     if (sim.caught) return false;
+    if (this.replay) {   // in a replay the room is the whole trip: its way out ends it, any other way leaves it
+      const ex = sim.exitDir();
+      const warp = sim.objs.some(o => o.type === 'warp' && S.tileAt(P.x, P.y)[0] === o.tx && S.tileAt(P.x, P.y)[1] === o.ty);
+      if (ex && (ex === this.def.solveExit || this.def.solveExit === 'any')) { this.replayDone(); return true; }
+      if (ex || warp) { this.leaveReplay(); return true; }
+      return false;
+    }
     // warps
     for (const o of sim.objs) {
       if (o.type !== 'warp') continue;
@@ -957,7 +1036,26 @@ class World extends Phaser.Scene {
     }
     return false;
   }
+  replayDone() {
+    if (this.replayEnded) return;
+    this.replayEnded = true;
+    this.bot = null;
+    const r = this.replay, secs = Math.max(1, Math.round((Date.now() - r.start) / 1000));
+    AU.sfx('solve', { vol: 0.8 });
+    this.time.delayedCall(900, async () => {
+      await this.ui.card('다시 풀었어!', `되감기 ${r.rewinds}번 · 붙잡힘 ${r.catches}번 · ` + (secs < 60 ? `${secs}초` : `${Math.floor(secs / 60)}분 ${secs % 60}초`));
+      this.leaveReplay();
+    });
+  }
+  leaveReplay() {
+    if (this.transitioning) return;
+    this.transitioning = true;
+    AU.stopMusic(1);
+    this.cameras.main.fadeOut(800, 8, 8, 16);
+    this.cameras.main.once('camerafadeoutcomplete', () => { this.scene.stop('UI'); this.scene.start('Title', { roomSelect: true }); });
+  }
   markSolved() {
+    if (this.replay) { this.replayDone(); return; }
     if (!G.save.solved[this.roomId]) { G.save.solved[this.roomId] = true; G.write(); AU.sfx('solve', { vol: 0.8 }); }
   }
 
@@ -976,7 +1074,7 @@ class World extends Phaser.Scene {
       const pan = e.x != null ? (e.x / PW - 0.5) * 1.2 : 0;
       switch (e.type) {
         case 'rewind': {
-          G.save.rewinds++;
+          if (this.replay) this.replay.rewinds++; else G.save.rewinds++;
           AU.sfx('rewind'); AU.tape(0.7);
           this.flashFx(0x8ff8e2);
           if (e.from) this.burst(e.from.x, e.from.y - 6, ECHO_COL[(sim.echoes.length - 1) % 4], 14);
@@ -990,7 +1088,7 @@ class World extends Phaser.Scene {
         case 'retry': if (e.after === 'caught') this.flashFx(0x9fb8ff); break;
         case 'undo': case 'clear': AU.setLayers(sim.echoes.length); break;
         case 'caught':
-          G.save.deaths++;
+          if (this.replay) this.replay.catches++; else G.save.deaths++;
           AU.sfx(e.reason === 'fell' ? 'fall' : 'caught');
           if (G.settings.shake) this.cameras.main.shake(180, 0.006);
           this.burst(e.x, e.y - 6, 0xc6a8ff, 16);
@@ -1868,7 +1966,7 @@ window.addEventListener('load', () => {
     type: Phaser.AUTO, parent: 'game', width: W, height: H, backgroundColor: '#0b0a14', pixelArt: true,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { gamepad: true, activePointers: 3 },
-    scene: [Boot, Title, World, UI, Settings, MusicRoom, Ending],
+    scene: [Boot, Title, World, UI, Settings, MusicRoom, RoomSelect, Ending],
   });
   window.YGAME = game;
   window.__Y = { world: () => game.scene.getScene('World'), ui: () => game.scene.getScene('UI'), G,
