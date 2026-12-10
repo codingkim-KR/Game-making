@@ -1330,10 +1330,19 @@ class World extends Phaser.Scene {
 }
 
 // the key bar only lists what this room actually uses
-function keyBarText(w) {
+function keyBarText(w, touch) {
   const sim = w.sim, def = w.def || {};
   const has = (...ts) => (sim.objs || []).some(o => ts.includes(o.type));
   const parts = [];
+  if (touch) {   // on a touch screen the buttons carry the same letters; undo, hints and settings live in the ≡ menu
+    if (!sim.maxEchoes) parts.push('왼쪽 원을 끌어 걷기');
+    if (has('lever', 'mirror', 'npc', 'sign') || !sim.maxEchoes) parts.push('[Z] 살펴보기');
+    if (has('bell', 'brazier') || (sim.sentDefs || []).some(o => !o.immune)) parts.push('[X] 등불');
+    if (sim.maxEchoes) parts.push('[C] 되감기', '[R] 다시');
+    else if (sim.boss || (sim.sentDefs || []).length) parts.push('[R] 다시');
+    parts.push('[≡] 메뉴·힌트');
+    return parts.join('  ');
+  }
   if (!sim.maxEchoes) parts.push('[방향키] 걷기');
   if (has('lever', 'mirror', 'npc', 'sign') || !sim.maxEchoes) parts.push('[Z] 살펴보기');
   if (has('bell', 'brazier') || (sim.sentDefs || []).some(o => !o.immune)) parts.push('[X] 등불');
@@ -1400,21 +1409,22 @@ class UI extends Phaser.Scene {
     const P = sim.player, px = P.x * 2, py = P.y * 2 - 12;
     const under = (x0, y0, x1, y1) => px > x0 - 18 && px < x1 + 18 && py > y0 - 26 && py < y1 + 22;
     const ease = (k, hit) => { this.dodge = this.dodge || {}; const v = this.dodge[k] == null ? 1 : this.dodge[k]; return (this.dodge[k] = v + ((hit ? 0.22 : 1) - v) * 0.15); };
-    const aTop = ease('top', under(630 - n * 18 - 8, 0, 640, 40));
+    const rx = this.sys.game.device.input.touch ? 578 : 630;   // leave the corner to the touch menu button
+    const aTop = ease('top', under(rx - n * 18 - 8, 0, rx + 10, 40));
     const aKeys = ease('keys', under(320 - this.keys.width / 2, 340, 320 + this.keys.width / 2, 352));
     const aName = ease('name', under(0, 0, 14 + this.roomName.width, 22));
     while (this.slots.length < n) this.slots.push(this.add.image(0, 0, 'atlas', 'echo_empty').setScale(2));
     this.slots.forEach((s, i) => {
       s.setVisible(i < n && !w.cutscene);
       if (i >= n) return;
-      s.setPosition(630 - (n - 1 - i) * 18 - 6, 16);
+      s.setPosition(rx - (n - 1 - i) * 18 - 6, 16);
       const e = sim.echoes[i];
       if (e) { s.setFrame(e.broken ? 'echo_used' : 'echo_full').setTint(ECHO_COL[i % 4]).setAlpha((e.broken ? 0.6 : 1) * aTop); }
       else s.setFrame('echo_empty').clearTint().setAlpha(0.9 * aTop);
     });
     const show = !w.cutscene && n > 0;
-    this.timer.setVisible(show).setText(show ? (sim.t / 60).toFixed(1) + '초' : '').setAlpha(aTop);
-    if (this.keyRoom !== w.roomId) { this.keyRoom = w.roomId; this.keyLine = keyBarText(w); }
+    this.timer.setVisible(show).setText(show ? (sim.t / 60).toFixed(1) + '초' : '').setAlpha(aTop).setX(rx);
+    if (this.keyRoom !== w.roomId) { this.keyRoom = w.roomId; this.keyLine = keyBarText(w, this.sys.game.device.input.touch); }
     this.keys.setVisible(!w.cutscene && G.settings.keys).setText(this.keyLine).setAlpha(aKeys);
     this.roomName.setVisible(!w.cutscene);
     if (!this.tweens.isTweening(this.roomName)) this.roomName.setAlpha(aName);
@@ -1538,12 +1548,17 @@ class UI extends Phaser.Scene {
       ['계속하기', () => this.closePause()],
       ['힌트 듣기', () => { this.closePause(); if (this.world) { this.world.hintUsed = true; this.world.showHint(); } }],
       ['조작법', () => { this.closePause(); this.openKeys(); }],
-      ['메아리 모두 지우기', () => { const w = this.world; if (w) { w.sim.clearEchoes(); w.onEvents(); } this.closePause(); }],
+      ['마지막 메아리 지우기', () => { const w = this.world; this.closePause(); if (w && w.sim.undoEcho()) { w.onEvents(); AU.sfx('undo'); this.toast('마지막 메아리를 지웠어'); } }, 'echo'],
+      ['메아리 모두 지우기', () => { const w = this.world; this.closePause(); if (w && w.sim.echoes.length) { w.sim.clearEchoes(); w.onEvents(); AU.sfx('undo'); this.toast('메아리를 모두 지웠어'); } }, 'echo'],
       ['설정', () => { this.closePause(); this.scene.launch('Settings', { from: 'UI' }); this.state = 'settings'; }],
       ['타이틀로', () => { this.closePause(); AU.stopMusic(0.8); const w = this.world; this.scene.stop('World'); this.scene.stop('UI'); this.scene.start('Title'); }],
     ];
+    const w = this.world;
+    if (!(w && w.sim && w.sim.maxEchoes)) this.pitems = this.pitems.filter(it => it[2] !== 'echo');
+    if (!(w && w.def && (w.def.hints || []).length)) this.pitems = this.pitems.filter(it => it[0] !== '힌트 듣기');
     this.psel = 0;
-    this.ptexts = this.pitems.map((it, i) => txt(this, 320, 110 + i * 28, it[0], 'g11', { origin: [0.5, 0.5] }).setDepth(42));
+    const gap = this.pitems.length > 6 ? 25 : 28, y0 = 180 - ((this.pitems.length - 1) * gap) / 2;
+    this.ptexts = this.pitems.map((it, i) => txt(this, 320, y0 + i * gap, it[0], 'g11', { origin: [0.5, 0.5] }).setDepth(42));
     this.ptitle = txt(this, 320, 82, '잠시 멈춤', 'g9', { origin: [0.5, 0.5], tint: 0x9babb2 }).setDepth(42);
     this.ptexts.forEach((t, i) => { t.setInteractive(); t.on('pointerdown', () => { this.psel = i; this.pitems[i][1](); }); });
     this.prefresh();
