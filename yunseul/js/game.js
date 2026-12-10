@@ -18,7 +18,11 @@ const G = {
   saveSettings() { try { localStorage.setItem(SET_KEY, JSON.stringify(this.settings)); } catch (e) {} AU.setVolume('music', this.settings.music); AU.setVolume('sfx', this.settings.sfx); },
   hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } },
   newGame() { this.save = { room: 'h1', entry: null, solved: {}, flags: {}, seen: {}, deaths: 0, rewinds: 0, start: Date.now(), play: 0 }; this.write(); },
-  load() { try { this.save = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { this.save = null; } if (!this.save) this.newGame(); },
+  load() {
+    try { this.save = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { this.save = null; }
+    if (!this.save) this.newGame();
+    else if (this.save.flags && this.save.flags.hasLantern) this.save.flags.frozen = true;   // saves from before the freeze had its own flag
+  },
   write() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.save)); } catch (e) {} },
 };
 window.YG = G;
@@ -599,7 +603,8 @@ class World extends Phaser.Scene {
     this.lanternOn = true;
     this.syncChars(0);
     AU.setLayers(0);
-    if (def.music) AU.music(def.music);
+    const stillMidnight = id === 'h1' && G.save.flags.frozen && !G.save.flags.hasLantern;   // between the twelfth chime and Bandi
+    if (stillMidnight) AU.stopMusic(0.6); else if (def.music) AU.music(def.music);
     const sc0 = ST.ROOM_ENTER[id];
     const firstCmds = sc0 && !G.save.seen[sc0] ? (ST.SCENES[sc0] || []).slice(0, 8) : [];
     if (firstCmds.some(c => c[0] === 'fadein')) cam.fadeOut(0, 8, 8, 16); else cam.fadeIn(350, 8, 8, 16);
@@ -796,7 +801,7 @@ class World extends Phaser.Scene {
       const [x, y, r, kind] = l;
       if (kind === 'window') L.push([x, y, r * flick(x), 0xffb050, 0.75]);
       else if (kind === 'lamp') L.push([x, y, r, 0xff9a40, 0.5]);
-      else if (kind === 'fire') L.push(G.save.flags.hasLantern ? [x, y, r, 0x9fd8ff, 0.6] : [x, y, r * flick(y), 0xff8a30, 0.95]);
+      else if (kind === 'fire') L.push(G.save.flags.frozen ? [x, y, r, 0x9fd8ff, 0.6] : [x, y, r * flick(y), 0xff8a30, 0.95]);
       else if (kind === 'moon') L.push([x, y, r, 0x9fb8ff, 0.6]);
       else L.push([x, y, r * flick(x + y), 0xffc070, 0.8]);
     }
@@ -1014,6 +1019,7 @@ class World extends Phaser.Scene {
         this.onEvents();
         if (this.transitioning) return;
         if (this.checkExits()) return;
+        if (this.cutscene) return;   // a talk or a closed door started a scene: the rest of this frame waits for it
       }
     }
   }
@@ -1047,6 +1053,11 @@ class World extends Phaser.Scene {
       if (o.type !== 'warp') continue;
       const [tx, ty] = S.tileAt(P.x, P.y);
       if (tx === o.tx && ty === o.ty) {
+        if (o.needFlag && !G.save.flags[o.needFlag]) {   // not yet: step back inside and say why
+          P.y = (o.ty - 1) * T + 10; P.dir = 'u';
+          if (o.needText) this.runScript([['say', 'hanui', 'sad', o.needText]]);
+          return false;
+        }
         const [ax, ay] = o.at;
         this.goto(o.to, { x: ax * T + 8, y: ay * T + 10, dir: o.dir || 'd' });
         return true;
@@ -1184,17 +1195,12 @@ class World extends Phaser.Scene {
 
   updatePrompt() {
     const sim = this.sim, P = sim.player;
-    let best = null, bd = 19 * 19;
-    if (!this.cutscene && !sim.caught) {
-      for (const r of this.objs) {
-        const o = r.o;
-        if (!(o.type === 'lever' || o.type === 'mirror' || o.type === 'npc' || o.type === 'sign' || (o.type === 'deco' && o.talk))) continue;
-        const d = (r.x - P.x) ** 2 + (r.y - P.y) ** 2;
-        if (d < bd) { bd = d; best = r; }
-      }
-    }
+    // the bubble shows exactly what [Z] would reach (same rule as the sim)
+    const o = !this.cutscene && !sim.caught ? sim.actTarget(P, true) : null;
+    const best = o && this.objs.find(r => r.o === o);
     if (best) {
-      this.prompt.setVisible(true).setPosition(best.x, best.y - 18 + Math.sin(this.tick * 0.12) * 1.2);
+      const x = best.x + (o.type === 'npc' || o.type === 'sign' ? (o.ox || 0) + ((o.w || 1) - 1) * 8 : 0);
+      this.prompt.setVisible(true).setPosition(x, best.y - 18 + Math.sin(this.tick * 0.12) * 1.2);
     } else this.prompt.setVisible(false);
   }
 
@@ -1222,7 +1228,8 @@ class World extends Phaser.Scene {
   }
 
   talk(obj) {
-    const key = ST.TALK[obj.talk || obj.id];
+    let key = ST.TALK[obj.talk || obj.id];
+    if (typeof key === 'function') key = key(G.save.flags);
     if (key) this.runScene(key);
     else if (obj.text) this.runScript([['say', 'none', '', obj.text]]);
   }
@@ -1377,6 +1384,17 @@ class World extends Phaser.Scene {
         return this.bandi('show');
       },
       takeLantern: () => this.bandi('hide'),
+      objective: (text) => {
+        const touch = this.sys.game.device.input.touch;
+        this.ui.toast(text + (touch ? '  (왼쪽 원으로 걷고 [Z]로 살펴보기)' : '  ([방향키]로 걷고 [Z]로 살펴보기)'), 6000);
+      },
+      faceTo: (id) => {
+        const r = this.frozenActors[id], P = this.sim.player;
+        if (!r || !r.spr) return;
+        const dx = r.spr.x - P.x, dy = r.spr.y - P.y;
+        const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u');
+        P.dir = dir; if (this.player) this.player.dir = dir;
+      },
       memory: (id) => this.ui.memory(id),
       allEchoes: () => new Promise(res => {
         // every echo made on the journey comes back for a moment
@@ -1717,10 +1735,10 @@ class UI extends Phaser.Scene {
     g.fillStyle(0xffffff, alpha).fillRect(X(sim.t), y - 4, 1, bot - y + 6);
   }
 
-  toast(s) {
+  toast(s, ms) {
     this.toastText.setText(s).setAlpha(1).setY(44);
     this.tweens.killTweensOf(this.toastText);
-    this.tweens.add({ targets: this.toastText, alpha: 0, y: 38, delay: 1500, duration: 500 });
+    this.tweens.add({ targets: this.toastText, alpha: 0, y: 38, delay: ms || 1500, duration: 500 });
   }
 
   // ---- dialogue

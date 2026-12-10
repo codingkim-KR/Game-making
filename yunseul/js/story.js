@@ -42,14 +42,19 @@ const SCENES = {
     ['ambient', 0x2a3a78, 1200],
     ['wait', 1400],
     ['say', 'hanui', 'surprise', '…할아버지?'],
-    ['walk', 'hanui', 8, 5],
+    ['flag', 'frozen'],
+    ['call', 'objective', '할아버지에게 가 보자'],
+  ],
+  // the player walks to the bed and checks on grandfather; the rest of the prologue starts there
+  prologue2: [
+    ['call', 'faceTo', 'grand'],
     ['say', 'hanui', 'surprise', '할아버지! 왜 그래요? 대답 좀 해 봐요!'],
     ['wait', 600],
     ['call', 'lanternWake'],
     ['wait', 700],
     ['music', 'bandi', 1.5],
     ['say', 'bandi', 'worry', '으앗, 차가워! 시간이… 시간이 멈춰 버렸잖아!'],
-    ['face', 'hanui', 'l'],
+    ['face', 'hanui', 'u'],
     ['emote', 'hanui', '!'],
     ['say', 'hanui', 'surprise', '누, 누구야?!'],
     ['say', 'bandi', 'normal', '나는 반디. 등대 불꽃의 마지막 불씨야.\n너희 할아버지가 매일 밤 나를 돌봐 줬지.'],
@@ -60,13 +65,13 @@ const SCENES = {
     ['say', 'bandi', 'normal', '그리고 멈춘 시간 속에서는 신기한 일이 생겨.\n네가 걸었던 발자국이 "메아리"로 남거든.'],
     ['say', 'bandi', 'happy', '나는 네 등불 속에 있을게.\n함께 가자. 내가 길을 알려 줄게!'],
     ['say', 'hanui', 'determined', '…알았어.'],
-    ['face', 'hanui', 'r'],
+    ['call', 'faceTo', 'grand'],
     ['say', 'hanui', 'determined', '할아버지, 조금만 기다려요.\n제가 꼭 아침을 데려올게요.'],
     ['call', 'takeLantern'],
     ['flag', 'hasLantern'],
     ['music', 'home', 2],
-    ['say', 'bandi', 'normal', '등대는 마을 동쪽 부두를 지나,\n절벽 숲 너머에 있어. 가자!'],
-    ['say', 'bandi', 'normal', '[방향키]로 걷고, [Z]로 살펴볼 수 있어.\n문은 아래쪽이야.'],
+    ['say', 'bandi', 'normal', '등대는 마을 동쪽 부두를 지나,\n절벽 숲 너머에 있어.'],
+    ['say', 'bandi', 'normal', '문은 아래쪽이야. 가자!'],
   ],
   grandTalk: [
     ['say', 'hanui', 'sad', '숨을 들이쉬던 그대로 멈춰 있어.'],
@@ -241,7 +246,7 @@ const SCENES = {
 // first-visit scene per room, and solve scene
 const ROOM_ENTER = { h1: 'prologue', v1: 'ch1_v1', v2: 'ch1_v2', v3: 'ch1_v3', v4: 'ch1_v4', v5: 'ch1_v5', f1: 'ch2_f1', f2: 'ch2_f2', f3: 'ch2_f3', f4: 'ch2_f4', l1: 'ch3_l1', l2: 'ch3_l2', l3: 'ch3_l3' };
 const ROOM_SOLVE = { v5: 'ch1_win', f4: 'ch2_win', l3: 'finale' };
-const TALK = { grand: 'grandTalk', clock: 'clockTalk', photo: 'photoTalk', granny: 'talk_granny', kids: 'talk_kids', baker: 'talk_baker',
+const TALK = { grand: f => f.frozen && !f.hasLantern ? 'prologue2' : 'grandTalk', clock: 'clockTalk', photo: 'photoTalk', granny: 'talk_granny', kids: 'talk_kids', baker: 'talk_baker',
   sailor: 'talk_sailor', cat: 'talk_cat', sign_village: 'sign_village' };
 
 const ENDING = [

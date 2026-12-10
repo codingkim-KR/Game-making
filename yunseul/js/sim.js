@@ -7,6 +7,7 @@ const T = 16, RW = 20, RH = 11, PW = RW * T, PH = RH * T;
 const SPEED = 1.15;            // px per tick (69 px/s)
 const BW = 4, BH = 3;          // body half extents (feet box)
 const FLASH_CD = 40, FLASH_STUN = 150, FLASH_R = 38, ACT_R = 18, LIGHT_R = 24;
+const TALK_R = 22;   // people and signs answer from a little farther than levers, so standing beside them is enough
 const MAX_REC = 60 * 150;      // 2.5 minutes per attempt
 const DIRS = { r: [1, 0], l: [-1, 0], u: [0, -1], d: [0, 1] };
 const DIRN = ['d', 'l', 'r', 'u'];
@@ -325,15 +326,22 @@ class RoomSim {
     }
     return [gx, gy];
   }
-  doAct(b, isPlayer) {
-    // nearest lever / mirror / bell within reach
-    let best = null, bd = ACT_R * ACT_R;
+  // What the act key reaches from b: the nearest lever or mirror within ACT_R, or (the player only) the nearest person or
+  // sign within TALK_R, measured from the middle of wide things such as the bed. The game's [Z] bubble uses this too.
+  actTarget(b, isPlayer) {
+    let best = null, bd = Infinity;
     for (const o of this.objs) {
-      if (o.type !== 'lever' && o.type !== 'mirror' && !(isPlayer && (o.type === 'npc' || o.type === 'sign'))) continue;
-      const ox = o.tx * T + 8, oy = o.ty * T + 8;
-      const d = (ox - b.x) ** 2 + (oy - b.y) ** 2;
-      if (d < bd) { bd = d; best = o; }
+      let r, ox = o.tx * T + 8;
+      if (o.type === 'lever' || o.type === 'mirror') r = ACT_R;
+      else if (isPlayer && (o.type === 'npc' || o.type === 'sign')) { r = TALK_R; ox += (o.ox || 0) + ((o.w || 1) - 1) * 8; }
+      else continue;
+      const d = (ox - b.x) ** 2 + (o.ty * T + 8 - b.y) ** 2;
+      if (d < r * r && d < bd) { bd = d; best = o; }
     }
+    return best;
+  }
+  doAct(b, isPlayer) {
+    const best = this.actTarget(b, isPlayer);
     if (!best) return;
     if (best.type === 'lever') { best.on = !best.on; this.emit({ type: 'lever', on: best.on, x: best.tx * T + 8, y: best.ty * T + 8, echo: !isPlayer }); }
     else if (best.type === 'mirror') { best.m = best.m === '/' ? '\\' : '/'; best.springT = this.t; this.emit({ type: 'mirror', x: best.tx * T + 8, y: best.ty * T + 8, echo: !isPlayer }); }
