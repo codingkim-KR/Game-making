@@ -124,7 +124,7 @@ A.muffle = function (on, t) {
 A.sfx = function (key, opt) {
   opt = opt || {};
   if (!A.ctx || A.ctx.state !== 'running') return;
-  const b = A.buffers[key];
+  const b = A.buffers['sfx:' + key] || A.buffers[key];
   if (!b) return;
   const src = A.ctx.createBufferSource();
   src.buffer = b;

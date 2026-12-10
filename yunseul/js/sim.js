@@ -108,7 +108,7 @@ class RoomSim {
       i, x: s.tx * T + 8, y: s.ty * T + 10, dir: s.dir || 'd', ang: dirAngle(s.dir || 'd'),
       path: (s.path || [[s.tx, s.ty]]).map(p => [p[0] * T + 8, p[1] * T + 10]), pi: 0, wait: 0,
       state: 'patrol', stun: 0, target: null, lost: 0, alert: 0, speed: s.speed || 0.62, chase: s.chase || 0.95,
-      range: (s.range || 4.5) * T, fov: (s.fov || 38) * Math.PI / 180, spin: s.spin || 0, pause: s.pause || 40, eat: 0,
+      range: (s.range || 4.5) * T, fov: (s.fov || 38) * Math.PI / 180, spin: s.spin || 0, pause: s.pause || 40, eat: 0, immune: !!s.immune,
     }));
     this.player = { x: this.entry.x, y: this.entry.y, dir: this.entry.dir || 'd', moving: false, flashCd: 0, walkT: 0, gx: 0, gy: 0 };
     this.run = new Recording();
@@ -336,13 +336,13 @@ class RoomSim {
     }
     if (!best) return;
     if (best.type === 'lever') { best.on = !best.on; this.emit({ type: 'lever', on: best.on, x: best.tx * T + 8, y: best.ty * T + 8, echo: !isPlayer }); }
-    else if (best.type === 'mirror') { best.m = best.m === '/' ? '\\' : '/'; this.emit({ type: 'mirror', x: best.tx * T + 8, y: best.ty * T + 8, echo: !isPlayer }); }
+    else if (best.type === 'mirror') { best.m = best.m === '/' ? '\\' : '/'; best.springT = this.t; this.emit({ type: 'mirror', x: best.tx * T + 8, y: best.ty * T + 8, echo: !isPlayer }); }
     else if (isPlayer) this.emit({ type: 'talk', obj: best });
   }
   doFlash(b, isPlayer) {
     this.emit({ type: 'flash', x: b.x, y: b.y - 6, echo: !isPlayer });
     for (const s of this.sents) {
-      if ((s.x - b.x) ** 2 + (s.y - b.y) ** 2 < FLASH_R * FLASH_R && this.losClear(b.x, b.y - 4, s.x, s.y - 4)) {
+      if (!s.immune && (s.x - b.x) ** 2 + (s.y - b.y) ** 2 < FLASH_R * FLASH_R && this.losClear(b.x, b.y - 4, s.x, s.y - 4)) {
         s.stun = FLASH_STUN; s.state = 'stun'; s.target = null; this.emit({ type: 'stun', x: s.x, y: s.y });
       }
     }
@@ -363,6 +363,8 @@ class RoomSim {
   }
   updateTimers() {
     for (const o of this.objs) if (o.type === 'brazier' && o.lit > 0) { o.lit--; if (!o.lit) this.emit({ type: 'brazierOut', x: o.tx * T + 8, y: o.ty * T + 8 }); }
+    // clockwork mirrors spring back to their resting angle
+    for (const o of this.objs) if (o.type === 'mirror' && o.spring && o.m !== o.base && this.t - o.springT >= o.spring) { o.m = o.base; this.emit({ type: 'mirror', x: o.tx * T + 8, y: o.ty * T + 8, echo: true, spring: true }); }
   }
   computeSignals() {
     const s = this.signals;

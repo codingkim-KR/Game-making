@@ -195,6 +195,8 @@ class RoomArt:
 
     def ground_at(self, c, tx, ty, x, y, px, py):
         k = self.floor_kind(c)
+        if c in 'RB' and any(self.ch(tx + dx, ty + dy) == '_' for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+            return self.sand_px(px, py)
         if k == 'path':
             # ragged edge into grass neighbours
             for dx, dy, dist in ((-1, 0, x), (1, 0, T - 1 - x), (0, -1, y), (0, 1, T - 1 - y)):
@@ -263,6 +265,47 @@ class RoomArt:
                             self.B.put(x, y + 1, d0)
                             self.B.put(x - 1, y, p1); self.B.put(x + 1, y, p1); self.B.put(x, y - 1, p1); self.B.put(x, y + 1, p2)
                             self.B.put(x, y, GOLD if p1 != GOLD else WHITE)
+
+    def pier(self):
+        """wooden decks over water: raised edges, shadow on the water, posts, bollards"""
+        isp = lambda x, y: self.floor_kind(self.ch(x, y)) == 'plank'
+        isw = lambda x, y: self.floor_kind(self.ch(x, y)) == 'water'
+        for ty in range(RH):
+            for tx in range(RW):
+                ox, oy = tx * T, ty * T
+                if isp(tx, ty):
+                    if isw(tx - 1, ty):
+                        self.B.vline(ox, oy, oy + T - 1, EGGPLANT)
+                    if isw(tx + 1, ty):
+                        self.B.vline(ox + T - 1, oy, oy + T - 1, EGGPLANT)
+                    if isw(tx, ty - 1):
+                        self.B.hline(ox, ox + T - 1, oy, PEACH)
+                    if isw(tx, ty + 1):
+                        self.B.hline(ox, ox + T - 1, oy + T - 1, EGGPLANT)
+                        self.B.hline(ox, ox + T - 1, oy + T - 2, WINE)
+                if isw(tx, ty) and isp(tx, ty - 1):
+                    # deck shadow + fascia board and posts going into the water
+                    for y in range(4):
+                        for x in range(T):
+                            self.B.put(ox + x, oy + y, WINE if y == 0 else (24, 16, 32, 150 - y * 35))
+                    for px in (2, 12):
+                        if (tx + px) % 3 == 2 and px == 12:
+                            continue
+                        for y in range(0, 7):
+                            self.B.put(ox + px, oy + y, RUST if y < 5 else NAVY)
+                            self.B.put(ox + px + 1, oy + y, WINE if y < 5 else NAVY)
+                        self.B.put(ox + px - 1, oy + 6, PALE); self.B.put(ox + px + 2, oy + 6, PALE)
+                        self.B.put(ox + px, oy + 7, SKY); self.B.put(ox + px + 1, oy + 7, PALE)
+        # bollards at the corners of jetty platforms (where a deck tile has water on two sides)
+        for ty in range(RH):
+            for tx in range(RW):
+                if not isp(tx, ty) or self.obj(tx, ty):
+                    continue
+                if isw(tx, ty - 1) and (isw(tx - 1, ty) or isw(tx + 1, ty)) and hash2(tx, ty, 5) > 0.3:
+                    bx = tx * T + (2 if isw(tx - 1, ty) else 11)
+                    by = ty * T + 2
+                    self.B.rect(bx, by + 1, 3, 4, INK2); self.B.rect(bx, by, 3, 2, GREY); self.B.put(bx + 1, by, LILAC)
+                    self.B.hline(bx - 1, bx + 3, by + 5, (24, 16, 32, 120))
 
     # ---- solids
     def shade_below(self):
@@ -721,6 +764,7 @@ class RoomArt:
                 if o and o.get('sprite') == 'rug':
                     _rug(self, tx * T, ty * T, o)
         self.details()
+        self.pier()
         self.shade_below()
         self.walls()
         self.fence()

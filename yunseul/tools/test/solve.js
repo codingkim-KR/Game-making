@@ -68,7 +68,7 @@ function solve(id, verbose) {
     }
     if (last) {
       const ex = sim.exitDir();
-      if (ex === def.solveExit) return { id, ok: true, echoes: sim.echoes.length, loopT: sim.t, ticks: total };
+      if (ex === def.solveExit || (sol.win === 'boss' && sim.bossDown)) return { id, ok: true, echoes: sim.echoes.length, loopT: sim.t, ticks: total };
       // keep walking a bit in case the script ended at the edge
       return { id, ok: false, why: `ended without exiting (${ex}) t=${sim.t} pos=${sim.player.x.toFixed(1)},${sim.player.y.toFixed(1)}` };
     }
@@ -88,7 +88,7 @@ function mustFail(id) {
     try {
       for (let k = 0; k < cheat.length; k++) {
         const gen = driver(sim, cheat[k]); let res;
-        while (!(res = gen.next()).done) { sim.step(res.value); sim.takeEvents(); if (sim.exitDir()) { exited = true; break; } }
+        while (!(res = gen.next()).done) { sim.step(res.value); sim.takeEvents(); if (sim.exitDir() || sim.bossDown) { exited = true; break; } }
         if (exited) break;
         if (k < cheat.length - 1) sim.rewind();
       }

@@ -258,6 +258,8 @@ class World extends Phaser.Scene {
 
     this.frozenActors = {};
     this.objs = this.sim.objs.map(o => this.makeObj(o));
+    this.bossV = def.boss ? this.makeBossView(def.boss) : null;
+    this.extraLights = null;
     // alpha mask of the over-layer (roofs, canopies) for the "behind something" silhouette
     try {
       const src = this.textures.get(this.fgKey).getSourceImage();
@@ -419,7 +421,7 @@ class World extends Phaser.Scene {
       c.s.setTint(col);
       c.s.setAlpha(e.broken ? 0 : (e.done ? 0.6 : 0.78));
       c.sh.setAlpha(e.broken ? 0 : 0.6);
-      c.glow.setFrame(c.s.frame.name).setPosition(c.s.x, c.s.y).setTint(col).setAlpha(e.broken ? 0 : 0.28 + Math.sin(this.tick * 0.08 + i) * 0.06);
+      c.glow.setFrame(c.s.frame.name).setPosition(c.s.x, c.s.y).setTint(col).setAlpha(e.broken ? 0 : 0.42 + Math.sin(this.tick * 0.08 + i) * 0.08);
     });
     // sentinels
     while (this.sentSpr.length < sim.sents.length) {
@@ -614,6 +616,7 @@ class World extends Phaser.Scene {
     this.drawTrails();
     this.drawCones();
     this.drawBeams();
+    if (this.bossV) this.drawBoss();
     this.drawLights();
     this.updateMotes(dt);
     this.updatePrompt();
@@ -720,7 +723,7 @@ class World extends Phaser.Scene {
           AU.sfx(e.reason === 'fell' ? 'fall' : 'caught');
           if (G.settings.shake) this.cameras.main.shake(180, 0.006);
           this.burst(e.x, e.y - 6, 0xc6a8ff, 16);
-          this.ui.toast(e.reason === 'fell' ? '발을 헛디뎠어…' : e.reason === 'crushed' ? '닫히는 문에 끼었어…' : e.reason === 'spray' ? '물보라에 휩쓸렸어…' : '멈춤이에게 붙잡혔어…');
+          this.ui.toast({ fell: '발을 헛디뎠어…', crushed: '닫히는 문에 끼었어…', spray: '물보라에 휩쓸렸어…', gaze: '부엉이의 눈길에 붙들렸어…', hand: '시곗바늘에 휩쓸렸어…', gust: '바람에 떠밀렸어…' }[e.reason] || '멈춤이에게 붙잡혔어…');
           break;
         case 'echoBreak': {
           AU.sfx('shatter', { pan });
@@ -728,7 +731,7 @@ class World extends Phaser.Scene {
           this.shards.setParticleTint ? this.shards.setParticleTint(col) : null;
           this.shards.explode(14, e.x, e.y - 6);
           this.burst(e.x, e.y - 6, col, 8);
-          this.ui.toast(e.reason === 'fell' ? '메아리가 구덩이에 빠져 부서졌어' : e.reason === 'seen' ? '메아리가 붙잡혀 부서졌어' : '메아리의 길이 막혀서 부서졌어');
+          this.ui.toast({ fell: '메아리가 구덩이에 빠져 부서졌어', seen: '메아리가 붙잡혀 부서졌어', shadow: '메아리가 붙잡혀 부서졌어', spray: '메아리가 물보라에 부서졌어', hand: '메아리가 시곗바늘에 부서졌어', crushed: '메아리가 문에 끼어 부서졌어' }[e.reason] || '메아리의 길이 막혀서 부서졌어');
           break;
         }
         case 'plate': AU.sfx(e.on ? 'plate_on' : 'plate_off', { pan, vol: 0.7 }); break;
@@ -977,13 +980,156 @@ class World extends Phaser.Scene {
       },
       takeLantern: () => this.bandi('hide'),
       memory: (id) => this.ui.memory(id),
+      bossLeave: () => new Promise(res => {
+        const v = this.bossV;
+        if (!v || v.kind !== 'owl' || !v.body.visible) return res();
+        AU.sfx('wind');
+        let f = 0;
+        const flap = this.time.addEvent({ delay: 110, loop: true, callback: () => { f ^= 1; v.body.setFrame(f ? 'owl_flap' : 'owl_idle'); } });
+        this.tweens.add({ targets: v.body, y: v.body.y - 90, x: v.body.x + 30, alpha: 0, duration: 1600, ease: 'Quad.easeIn',
+          onComplete: () => { flap.remove(); v.body.setVisible(false); res(); } });
+        for (let k = 0; k < 10; k++) this.time.delayedCall(k * 100, () => this.burst(v.x + (Math.random() - 0.5) * 30, v.y - 10, 0xc7dcd0, 4));
+      }),
     };
   }
 
   bossWin() {
     this.markSolved();
+    this.bossDefeatFx();
     const sc = ST.ROOM_SOLVE[this.roomId];
-    if (sc && !G.save.seen[sc]) { G.save.seen[sc] = 1; G.write(); this.runScene(sc); }
+    if (sc && !G.save.seen[sc]) { G.save.seen[sc] = 1; G.write(); this.time.delayedCall(2300, () => this.runScene(sc)); }
+  }
+
+  // ---------------------------------------------------------------- boss views
+  makeBossView(cfg) {
+    const sim = this.sim, dead = !!(sim.boss && sim.boss.defeated);
+    const v = { kind: cfg.kind, cfg, gone: dead };
+    v.g = this.add.graphics().setDepth(D.FG - 2);
+    v.ga = this.add.graphics().setDepth(D.GLOW + 1).setBlendMode(ADD);
+    if (cfg.kind === 'wave') {
+      v.body = this.add.image(232, 0, 'atlas', 'wave_body').setOrigin(0, 0).setDepth(D.FG - 3);
+      v.eye = this.add.image(278, 96, 'atlas', 'wave_eye_open').setDepth(D.FG - 2);
+      v.eyeGlow = this.add.image(278, 96, 'atlas', 'light64').setBlendMode(ADD).setDepth(D.GLOW).setTint(0xc040ff).setAlpha(0.5).setScale(0.7);
+      v.heads = cfg.lanes.map(() => this.add.image(0, 0, 'atlas', 'spray0').setDepth(D.FG - 2).setVisible(false));
+      if (dead) [v.body, v.eye, v.eyeGlow].forEach(o => o.setVisible(false));
+    } else if (cfg.kind === 'owl') {
+      const [tx, ty] = cfg.at;
+      v.x = tx * T + 8; v.y = ty * T + 8;
+      v.body = this.add.image(v.x, v.y + 12, 'atlas', 'owl_idle').setDepth(v.y + 12);
+      if (dead) v.body.setVisible(false); else v.body.setTint(0xd8c0ff);
+      v.eyeGlow = this.add.image(v.x, v.y - 14, 'atlas', 'light64').setBlendMode(ADD).setDepth(D.GLOW).setTint(0xffa030).setAlpha(dead ? 0 : 0.35).setScale(0.6);
+    } else if (cfg.kind === 'midnight') {
+      const [tx, ty] = cfg.at;
+      v.x = tx * T + 8; v.y = ty * T + 8;
+      v.body = this.add.image(v.x, v.y + 14, 'atlas', 'shadow0').setDepth(v.y + 14);
+      v.aura = this.add.image(v.x, v.y - 10, 'atlas', 'light64').setBlendMode(ADD).setDepth(D.GLOW).setTint(0xb040ff).setAlpha(0.45).setScale(1.4);
+      if (dead) [v.body, v.aura].forEach(o => o.setVisible(false));
+    }
+    return v;
+  }
+
+  drawBoss() {
+    const v = this.bossV, sim = this.sim, b = sim.boss, tk = this.tick, L = [];
+    const hash = (n) => { const q = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return q - Math.floor(q); };
+    v.g.clear(); v.ga.clear();
+    if (v.kind === 'wave') {
+      if (!v.gone) {
+        const P = sim.player;
+        let ringing = 0;
+        for (const o of sim.objs) if (o.type === 'bell' && sim.t - o.rungT < (o.window || 90)) ringing++;
+        const ey = 96 + Phaser.Math.Clamp((P.y - 96) * 0.08, -4, 4);
+        v.eye.setPosition(278 + (ringing >= 2 ? ((tk >> 1) & 1) : 0), ey).setFrame(ringing >= 2 ? 'wave_eye_half' : (tk % 240 < 8 ? 'wave_eye_half' : 'wave_eye_open'));
+        v.eyeGlow.setPosition(278, ey).setAlpha(0.3 + 0.15 * Math.sin(tk * 0.07) + ringing * 0.1);
+        v.body.x = 232 + (ringing >= 2 ? ((tk >> 1) & 1) : 0);
+        L.push([278, ey, 44, 0xb050ff, 0.45]);
+        L.push([258, 96, 70, 0x6fa0ff, 0.35]);
+      }
+      const lanes = (b && b.lanes) || [];
+      v.heads.forEach(h => h.setVisible(false));
+      lanes.forEach((ln, i) => {
+        const top = ln.row * T, y = top + 8;
+        if (ln.mode === 'warn') {
+          const n = 5 + Math.floor(ln.k * 16), fr = Math.floor(tk / 5);
+          for (let j = 0; j < n; j++) {
+            const x = ln.x0 + hash(j * 7.3 + fr * 13.1 + i * 101) * (ln.x1 - ln.x0);
+            const yy = top + 2 + hash(j * 3.7 + fr * 5.3 + i) * 12;
+            v.ga.fillStyle(0xd8f4ff, 0.35 + 0.65 * ln.k);
+            v.ga.fillRect(x - 1, yy, 3, 1); v.ga.fillRect(x, yy - 1, 1, 3);
+          }
+          v.g.fillStyle(0x9fd8ff, 0.06 + 0.16 * ln.k).fillRect(ln.x0, top, ln.x1 - ln.x0, T);
+          if (ln.k > 0.6) L.push([ln.x1 - 6, y, 24 + ln.k * 10, 0x9fd8ff, 0.6]);
+        } else if (ln.mode === 'sweep') {
+          const f = ln.front, len = Math.min(90, ln.x1 - f + 30);
+          for (let k = 0; k < len; k += 3) {
+            const a = 0.85 * (1 - k / len);
+            v.g.fillStyle(k < 10 ? 0xdff6ff : 0x5b8fe0, a).fillRect(f + 4 + k, top + 1 + (hash(k + tk) * 2 | 0), 3, T - 2 - (hash(k * 3 + tk) * 3 | 0));
+            if (hash(k * 1.7 + tk * 0.3) > 0.6) v.g.fillStyle(0xffffff, a).fillRect(f + 4 + k, top + 2 + hash(k + tk * 2) * 11, 2, 1);
+          }
+          v.heads[i].setVisible(true).setPosition(f + 8, y).setFrame('spray' + ((tk >> 2) & 1));
+          L.push([f + 6, y, 34, 0xbfe8ff, 0.8]);
+          if (tk % 3 === 0) { this.parts.setParticleTint && this.parts.setParticleTint(0xdff6ff); this.parts.explode(2, f + 10, y + (hash(tk) - 0.5) * 12); }
+        }
+      });
+    } else if (v.kind === 'owl') {
+      const gz = (b && b.gaze) || null;
+      if (!v.gone && b) {
+        v.body.setFrame(tk % 200 < 6 ? 'owl_blink' : (b.flap ? 'owl_flap' : 'owl_idle'));
+        const R = (v.cfg.gazeRange || 12) * T, hw = (v.cfg.gazeWidth || 14) * Math.PI / 180;
+        const ox = v.x, oy = v.y - 4, pts = [{ x: ox, y: oy }], N = 16;
+        for (let i = 0; i <= N; i++) {
+          const a = b.ang - hw + (2 * hw * i) / N;
+          let d = 10;
+          while (d < R) {
+            const px = ox + Math.cos(a) * (d + 3), py = oy + Math.sin(a) * (d + 3);
+            const c = sim.terrain(Math.floor(px / T), Math.floor(py / T));
+            if (c === null || c === '#' || c === 'T' || c === 'H' || c === 'W' || c === 'K' || c === 'R') break;
+            d += 3;
+          }
+          pts.push({ x: ox + Math.cos(a) * d, y: oy + Math.sin(a) * d });
+        }
+        v.g.fillStyle(0xffb040, 0.2).fillPoints(pts, true);
+        v.g.lineStyle(1, 0xffd080, 0.45).strokePoints(pts, true);
+        for (let k = 1; k <= 4; k++) L.push([v.x + Math.cos(b.ang) * R * k / 5, v.y - 4 + Math.sin(b.ang) * R * k / 5, 22, 0xffb040, 0.5]);
+        L.push([v.x, v.y - 14, 30, 0xffa030, 0.8]);
+      }
+    } else if (v.kind === 'midnight') {
+      if (!v.gone && b) {
+        v.body.setFrame('shadow' + (Math.floor(tk / 12) % 3));
+        v.aura.setAlpha(0.35 + 0.1 * Math.sin(tk * 0.05));
+        for (const h of b.hands || []) {
+          const x1 = v.x + Math.cos(h.a) * h.len, y1 = v.y + Math.sin(h.a) * h.len;
+          v.g.lineStyle(h.w * 2 + 2, 0x2e222f, 0.55).lineBetween(v.x, v.y, x1, y1);
+          v.g.lineStyle(h.w * 2 - 2, 0x6b3e75, 0.9).lineBetween(v.x, v.y, x1, y1);
+          v.ga.lineStyle(2, 0xff6bd0, 0.8).lineBetween(v.x + Math.cos(h.a) * 10, v.y + Math.sin(h.a) * 10, x1, y1);
+          for (let k = 1; k <= 4; k++) L.push([v.x + Math.cos(h.a) * h.len * k / 4, v.y + Math.sin(h.a) * h.len * k / 4, 18, 0xff60c0, 0.5]);
+        }
+        L.push([v.x, v.y - 10, 40, 0xb040ff, 0.7]);
+      }
+    }
+    this.extraLights = L;
+  }
+
+  bossDefeatFx() {
+    const v = this.bossV;
+    if (!v || v.gone) return;
+    v.gone = true;
+    AU.sfx(v.kind === 'wave' ? 'wave' : v.kind === 'owl' ? 'owl' : 'shadow');
+    if (G.settings.shake) this.cameras.main.shake(900, 0.006);
+    this.flashFx(0xdff6ff);
+    if (v.kind === 'wave') {
+      v.eye.setFrame('wave_eye_closed');
+      this.tweens.add({ targets: [v.eye, v.eyeGlow], alpha: 0, duration: 900, delay: 500 });
+      this.tweens.add({ targets: v.body, x: 330, alpha: 0, duration: 2000, delay: 600, ease: 'Quad.easeIn' });
+      for (let k = 0; k < 14; k++) this.time.delayedCall(500 + k * 100, () => this.burst(250 + Math.random() * 40, Math.random() * PH, 0xdff6ff, 12));
+    } else if (v.kind === 'owl') {
+      v.body.setFrame('owl_blink').clearTint();
+      this.time.delayedCall(900, () => v.body.setFrame('owl_idle'));
+      this.tweens.add({ targets: v.eyeGlow, alpha: 0, duration: 800 });
+      for (let k = 0; k < 8; k++) this.time.delayedCall(k * 120, () => this.burst(v.x + (Math.random() - 0.5) * 40, v.y - 10 + (Math.random() - 0.5) * 30, 0xc6a8ff, 8));
+    } else if (v.kind === 'midnight') {
+      this.tweens.add({ targets: [v.body, v.aura], alpha: 0, scaleX: 1.6, scaleY: 0.2, duration: 2200, ease: 'Quad.easeIn' });
+      for (let k = 0; k < 20; k++) this.time.delayedCall(k * 90, () => this.burst(v.x + (Math.random() - 0.5) * 50, v.y - 20 + (Math.random() - 0.5) * 50, 0xff8ad8, 10));
+    }
   }
 }
 
@@ -1291,7 +1437,7 @@ window.addEventListener('load', () => {
   });
   window.YGAME = game;
   window.__Y = { world: () => game.scene.getScene('World'), ui: () => game.scene.getScene('UI'), G,
-    drive: (list, fast) => { const w = game.scene.getScene('World'); w.botFast = !!fast; w.bot = YBot.attempts(w.sim, list); },
+    drive: (list, fast) => { const w = game.scene.getScene('World'); w.sim.clearEchoes(); w.onEvents(); w.botFast = !!fast; w.bot = YBot.attempts(w.sim, list); },
     jump: (room, flags) => { Object.assign(G.save.flags, flags || {}); const w = game.scene.getScene('World'); w.scene.restart({ room }); } };
 });
 })();

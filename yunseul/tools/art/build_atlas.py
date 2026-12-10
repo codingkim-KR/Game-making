@@ -3,6 +3,7 @@ import json, os, sys
 from PIL import Image
 import sprites as S
 import portraits as PT
+import bosses_art as BA
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 
@@ -14,7 +15,10 @@ def build():
     for k, v in PT.build().items():
         items[k] = v
         anch[k] = (v.width / 2, v.height / 2)
-    extra = os.environ.get('EXTRA_SPRITES')
+    bo, ba = BA.build()
+    items.update(bo)
+    for k, v in bo.items():
+        anch[k] = ba.get(k, (v.width / 2, v.height / 2))
     names = sorted(items, key=lambda n: (-items[n].height, -items[n].width, n))
     W, pad = 512, 2
     x = y = pad

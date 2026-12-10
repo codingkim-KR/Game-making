@@ -115,6 +115,48 @@ const SCENES = {
     ['say', 'bandi', 'happy', '해냈어! 파도가 다시 바다로 돌아갔어.'],
     ['say', 'hanui', 'normal', '…할아버지랑 이 부두에서 낚시하던 생각이 나.'],
     ['call', 'memory', 'm1'],
+    ['say', 'hanui', 'determined', '할아버지는 분명 등대에 계실 거야.'],
+    ['say', 'bandi', 'normal', '등대로 가려면 바닷가 숲을 지나야 해.\n부두 끝으로 가 보자!'],
+    ['music', 'village', 1.5],
+  ],
+  // ------------------------------------------------------------------ chapter 2: the forest
+  ch2_f1: [
+    ['music', 'forest', 1.5],
+    ['card', '2장', '바람이 멈춘 숲'],
+    ['say', 'hanui', 'normal', '숲이 너무 조용해…\n나뭇잎 하나 흔들리지 않아.'],
+    ['say', 'bandi', 'worry', '쉿! 저기 봐. 멈춤이야.\n멈춘 시간에서 태어난 그림자들이지.'],
+    ['say', 'bandi', 'normal', '저 녀석 눈앞(부채꼴)에 들어가면 쫓아와.\n붙잡히면 이번 시도는 처음부터야.'],
+    ['say', 'bandi', 'happy', '하지만 등불 빛에는 약해!\n가까이에서 [X]로 섬광을 비추면 잠깐 굳어 버려.'],
+  ],
+  ch2_f2: [
+    ['say', 'hanui', 'surprise', '다리가 금이 가 있어…'],
+    ['say', 'bandi', 'normal', '누가 밟고 지나가면 곧 무너질 거야.\n그래도 되감으면 다시 붙어. 이 숲의 시간도 맴도니까.'],
+    ['say', 'hanui', 'normal', '저 건너편 발판 두 개를 다 밟아야 문이 열리겠네.'],
+  ],
+  ch2_f3: [
+    ['say', 'bandi', 'worry', '저 멈춤이는 달라. 빛을 삼켜 버려서\n섬광이 통하지 않아.'],
+    ['say', 'hanui', 'normal', '길목을 딱 막고 있어…'],
+    ['say', 'hanui', 'determined', '그럼 내 메아리가 눈앞을 지나가면서\n멀리 유인하면 되지 않을까?'],
+    ['say', 'bandi', 'happy', '오, 좋은 생각이야! 메아리는 아프지 않으니까.\n…아마도.'],
+  ],
+  ch2_f4: [
+    ['music', 'boss', 1],
+    ['say', 'hanui', 'surprise', '커다란 부엉이…!'],
+    ['say', 'bandi', 'worry', '바람지기 부엉이야. 숲의 바람을 지키는\n수호신인데… 악몽에 갇혀 버렸어.'],
+    ['say', 'bandi', 'worry', '저 눈길에 닿으면 꼼짝도 못 하게 돼.\n바위 뒤에 숨으면 눈길이 닿지 않아!'],
+    ['say', 'bandi', 'normal', '석등 세 개에 한꺼번에 불을 밝히면\n부엉이도 악몽에서 깨어날 거야.'],
+  ],
+  ch2_win: [
+    ['music', 'memory', 1.5],
+    ['say', 'owl', '', '…후우. 고맙구나, 작은 등불아.\n아주 긴 악몽이었다.'],
+    ['say', 'owl', '', '등대지기를 찾느냐?\n그는 등대 꼭대기에 있다. 스스로 불을 끈 채로.'],
+    ['say', 'hanui', 'surprise', '할아버지가… 직접 불을 껐다고요?'],
+    ['say', 'owl', '', '그의 그림자가 아주 깊구나.\n내가 보았던 것을 너에게도 보여 주마.'],
+    ['call', 'memory', 'm2'],
+    ['say', 'hanui', 'sad', '할아버지는… 그날부터 혼자서\n나를 키우셨구나.'],
+    ['call', 'bossLeave'],
+    ['say', 'bandi', 'normal', '사당 뒤로 등대 가는 길이 열렸어.\n마지막 종은 등대 꼭대기에 있어.'],
+    ['music', 'forest', 1.5],
   ],
   // memories: shown on a warm-tinted stage
   m1: [
@@ -123,6 +165,14 @@ const SCENES = {
     ['say', 'hanui', 'smile', '바다가 반짝반짝해요! 별이 떨어졌어요!'],
     ['say', 'grand', 'smile', '허허, 별이 아니라 윤슬이란다.\n햇살이 물결에 부서져서 생기는 빛이지.'],
     ['say', 'grand', 'normal', '밤이 아무리 길어도,\n아침은 꼭 이렇게 인사를 하러 온단다.'],
+  ],
+  m2: [
+    ['narr', '— 기억 둘 —'],
+    ['narr', '폭풍이 몰아치던 밤.\n등대 불빛만이 검은 바다를 가르고 있었다.'],
+    ['say', 'grand', 'sad', '…배가 돌아오지 않는구나.\n아범아, 어멈아….'],
+    ['say', 'grand', 'closed', '아가야, 울지 마라.\n할아비가 여기 있잖니.'],
+    ['say', 'grand', 'normal', '이 등대 불은 꺼지지 않을 거다.\n네가 어디에 있든, 집으로 오는 길을 비춰 줄 거야.'],
+    ['narr', '그날 밤 이후, 할아버지는\n단 하루도 등대 불을 끄지 않았다.'],
   ],
   // talk lines for frozen villagers & props
   talk_granny: [['say', 'hanui', 'sad', '순자 할머니는 새벽마다 골목을 쓸어요.\n오늘도 제일 먼저 나오셨나 봐.']],
@@ -134,8 +184,8 @@ const SCENES = {
 };
 
 // first-visit scene per room, and solve scene
-const ROOM_ENTER = { h1: 'prologue', v1: 'ch1_v1', v2: 'ch1_v2', v3: 'ch1_v3', v4: 'ch1_v4', v5: 'ch1_v5' };
-const ROOM_SOLVE = { v5: 'ch1_win' };
+const ROOM_ENTER = { h1: 'prologue', v1: 'ch1_v1', v2: 'ch1_v2', v3: 'ch1_v3', v4: 'ch1_v4', v5: 'ch1_v5', f1: 'ch2_f1', f2: 'ch2_f2', f3: 'ch2_f3', f4: 'ch2_f4' };
+const ROOM_SOLVE = { v5: 'ch1_win', f4: 'ch2_win' };
 const TALK = { grand: 'grandTalk', clock: 'clockTalk', photo: 'photoTalk', granny: 'talk_granny', kids: 'talk_kids', baker: 'talk_baker',
   sailor: 'talk_sailor', cat: 'talk_cat', sign_village: 'sign_village' };
 
