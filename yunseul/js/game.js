@@ -560,6 +560,7 @@ class World extends Phaser.Scene {
     // the scene object is reused for every room: per-room state starts fresh here
     this.hintN = 0; this.holdR = 0; this.holdDone = false; this.stepPhase = -1; this.uiWasBusy = false; this.bot = null;
     this.pendAct = false; this.pendFlash = false; this.midT = 0;
+    this.storyOn = {};
   }
   create() {
     const id = this.roomId, def = ROOMS[id];
@@ -620,6 +621,8 @@ class World extends Phaser.Scene {
     this.actors = { hanui: this.player };
     // lighting
     this.ambient = Phaser.Display.Color.ValueToColor(def.ambient != null ? def.ambient : 0x6878b4);
+    // after the ending the lamp room stays the way the finale left it: lit, in warm dawn light
+    if (id === 'l3' && !this.replay && G.save.flags.ended) { this.ambient = Phaser.Display.Color.ValueToColor(0xffe2c4); this.extraLights = [[PW / 2, 20, 200, 0xffe8b0, 1]]; }
     this.lightRT = this.add.renderTexture(0, 0, PW, PH).setOrigin(0).setDepth(D.LIGHT).setBlendMode(MULT);
     this.glows = [];
     // ambient motes (time dust, frozen in the air)
@@ -644,7 +647,9 @@ class World extends Phaser.Scene {
     this.lanternOn = true;
     this.syncChars(0);
     AU.setLayers(0);
-    if (this.stillMidnight()) AU.stopMusic(0.6); else if (def.music) AU.music(def.music);
+    // a boss room whose boss is already beaten plays its calm tune, not the fight
+    const mus = (this.sim.boss && this.sim.boss.defeated && def.calmMusic) || def.music;
+    if (this.stillMidnight()) AU.stopMusic(0.6); else if (mus) AU.music(mus);
     const sc0 = ST.ROOM_ENTER[id];
     const firstCmds = sc0 && !G.save.seen[sc0] ? (ST.SCENES[sc0] || []).slice(0, 8) : [];
     if (firstCmds.some(c => c[0] === 'fadein')) cam.fadeOut(0, 8, 8, 16); else cam.fadeIn(350, 8, 8, 16);
@@ -655,10 +660,11 @@ class World extends Phaser.Scene {
       this.ui.roomTitle(def);
       // first-visit story
       const sc = ST.ROOM_ENTER[id];
-      if (sc && !G.save.seen[sc]) {
-        G.save.seen[sc] = 1; G.write();
-        this.time.delayedCall(10, () => this.runScene(sc));
-      }
+      if (sc && !this.replay && !G.save.seen[sc]) this.time.delayedCall(10, () => this.runStory(sc));
+      // a boss's after-scene that was cut short (the tab closed mid-scene) plays on the way back in,
+      // so a memory is never lost and the finale always reaches the ending
+      const ss = ST.ROOM_SOLVE[id];
+      if (ss && !this.replay && G.save.solved[id] && !(ss === 'finale' ? G.save.flags.ended : G.save.seen[ss])) this.time.delayedCall(900, () => this.runStory(ss));
     };
     if (this.ui.ready) onUi(); else this.ui.events.once('uiready', onUi);
     // leaving the tab or app mid-room opens the pause menu, so coming back is never a surprise
@@ -1053,6 +1059,7 @@ class World extends Phaser.Scene {
           if (r.value.rewind) sim.rewind(); else { sim.step(r.value); if (this.replay) this.replay.ticks++; }
           this.onEvents();
           if (this.transitioning || this.checkExits()) { this.bot = null; return; }
+          if (this.cutscene) return;
         }
       }
       return;
@@ -1288,6 +1295,12 @@ class World extends Phaser.Scene {
   }
 
   runScene(id) { return this.runScript(ST.SCENES[id] || []); }
+  // a story scene counts as seen once it has played to its last line: stopping halfway plays it again next time
+  runStory(id, delay) {
+    if (this.storyOn[id]) return;
+    this.storyOn[id] = true;
+    return this.runScript((delay ? [['wait', delay]] : []).concat(ST.SCENES[id] || [], [['call', 'seen', id]]));
+  }
   async runScript(cmds) {
     if (this.cutscene) { this.queued = (this.queued || []).concat([cmds]); return; }
     this.cutscene = true;
@@ -1478,8 +1491,9 @@ class World extends Phaser.Scene {
           this.ambient = Phaser.Display.Color.ValueToColor(Phaser.Display.Color.GetColor(v.r, v.g, v.b));
         }, onComplete: res });
       }),
+      seen: k => { G.save.seen[k] = 1; G.write(); },
       ending: () => new Promise(() => {
-        G.save.flags.ended = true; G.save.room = 'l3'; G.write();
+        G.save.flags.ended = true; G.save.seen.finale = 1; G.save.room = 'l3'; G.write();
         AU.stopMusic(2);
         this.cameras.main.fadeOut(1800, 255, 248, 232);
         this.cameras.main.once('camerafadeoutcomplete', () => { this.scene.stop('UI'); this.scene.start('Ending'); });
@@ -1501,7 +1515,8 @@ class World extends Phaser.Scene {
     this.markSolved();
     this.bossDefeatFx();
     const sc = ST.ROOM_SOLVE[this.roomId];
-    if (sc && !G.save.seen[sc]) { G.save.seen[sc] = 1; G.write(); this.time.delayedCall(2300, () => this.runScene(sc)); }
+    // the scene takes over at once (the room holds still while the boss falls), so no one can walk out before it
+    if (sc && !this.replay && !G.save.seen[sc]) this.runStory(sc, 2300);
   }
 
   // ---------------------------------------------------------------- boss views

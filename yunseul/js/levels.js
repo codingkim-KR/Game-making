@@ -153,7 +153,7 @@ room({
 });
 
 room({
-  id: 'v5', chapter: 1, name: '부두', theme: 'village', music: 'boss', echoes: 2, floor: ':',
+  id: 'v5', chapter: 1, name: '부두', theme: 'village', music: 'boss', calmMusic: 'village', echoes: 2, floor: ':',
   start: [0, 8], startDir: 'r', solveExit: 'e', ambient: 0x5a6aa8,
   exits: { w: 'v4', e: 'f1' },
   map: [
@@ -260,7 +260,7 @@ room({
 });
 
 room({
-  id: 'f4', chapter: 2, name: '절벽 사당', theme: 'forest', music: 'boss', echoes: 2, ambient: 0x4e5a92, floor: ',',
+  id: 'f4', chapter: 2, name: '절벽 사당', theme: 'forest', music: 'boss', calmMusic: 'forest', echoes: 2, ambient: 0x4e5a92, floor: ',',
   start: [15, 10], startDir: 'u', solveExit: 'n',
   exits: { s: 'f3', n: 'l1' },
   map: [
@@ -343,7 +343,7 @@ room({
 });
 
 room({
-  id: 'l3', chapter: 3, name: '등불실', theme: 'tower', music: 'final', echoes: 3, ambient: 0x3e3060,
+  id: 'l3', chapter: 3, name: '등불실', theme: 'tower', music: 'final', calmMusic: 'memory', echoes: 3, ambient: 0x3e3060,
   start: [9, 10], startDir: 'u', solveExit: 'none',
   exits: { s: 'l2' },
   map: [
