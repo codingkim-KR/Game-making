@@ -65,7 +65,10 @@ A.load = function (manifest, onProgress) {
   let done = 0;
   // Sound effects are decoded at once. A music file stays compressed until its track is asked for (decoded, all 20
   // music files together would hold about half a gigabyte, too much for a phone): see A.ensure.
-  return Promise.all(keys.map(([k, url]) => fetch(url).then(r => { if (!r.ok) throw new Error(url); return r.arrayBuffer(); })
+  // what the first minute needs comes first (effects, the title, the prologue's tunes), so on a slow line the title
+  // tune isn't waiting behind fifteen megabytes of later chapters
+  const early = k => k.indexOf('sfx:') === 0 || ['title', 'night', 'home'].indexOf(k) >= 0;
+  const one = ([k, url]) => fetch(url).then(r => { if (!r.ok) throw new Error(url); return r.arrayBuffer(); })
     .then(buf => {
       if (A.manifest[k] && A.manifest[k].sfx || k.indexOf('sfx:') === 0) return A.decode(k, buf);
       A.raw[k] = buf;
@@ -73,7 +76,8 @@ A.load = function (manifest, onProgress) {
       const base = k.split('#')[0];
       if (A.cur && A.cur.key === base && !A.cur.nodes.length && A.hasFiles(base)) A.music(base, Object.assign({}, A.cur.opt, { restart: true, fade: 0.2 }));
     })
-    .catch(() => {}).then(() => { done++; if (onProgress) onProgress(done / keys.length); })));
+    .catch(() => {}).then(() => { done++; if (onProgress) onProgress(done / keys.length); });
+  return Promise.all(keys.filter(([k]) => early(k)).map(one)).then(() => Promise.all(keys.filter(([k]) => !early(k)).map(one)));
 };
 A.decode = function (k, buf) {
   return new Promise(res => { try { A.ctx.decodeAudioData(buf, b => { A.buffers[k] = b; res(); }, () => res()); } catch (e) { res(); } });
