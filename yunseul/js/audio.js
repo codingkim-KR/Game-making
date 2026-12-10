@@ -23,6 +23,9 @@ A.init = function () {
   A.filter = A.ctx.createBiquadFilter(); A.filter.type = 'lowpass'; A.filter.frequency.value = 20000; A.filter.Q.value = 0.4;
   A.musicBus = A.ctx.createGain(); A.musicBus.gain.value = A.vol.music;
   A.musicBus.connect(A.filter); A.filter.connect(A.master);
+  // a tap on the music path for the music room's spectrum bars
+  A.analyser = A.ctx.createAnalyser(); A.analyser.fftSize = 1024; A.analyser.smoothingTimeConstant = 0.78;
+  A.filter.connect(A.analyser);
   A.sfxBus = A.ctx.createGain(); A.sfxBus.gain.value = A.vol.sfx; A.sfxBus.connect(A.master);
   const unlock = () => {
     if (A.ctx.state !== 'running') A.ctx.resume();
@@ -65,16 +68,24 @@ function startStem(buf, m, gain, when, offset) {
   return { src, g };
 }
 
+A.heard = function () {
+  try { return JSON.parse(localStorage.getItem('yunseul.heard') || '{}') || {}; } catch (e) { return {}; }
+};
+
 A.music = function (key, opt) {
   opt = opt || {};
   if (!A.ctx) return;
+  if (A.manifest[key]) {   // remember every track the player has heard (the music room lists them)
+    const h = A.heard();
+    if (!h[key]) { h[key] = 1; try { localStorage.setItem('yunseul.heard', JSON.stringify(h)); } catch (e) {} }
+  }
   if (A.cur && A.cur.key === key && !opt.restart) return;
   const fade = opt.fade != null ? opt.fade : 1.2;
   A.stopMusic(fade);
   const m = A.manifest[key];
   if (!m) return;
   const now = A.ctx.currentTime + 0.05;
-  const cur = { key, nodes: [], layerGains: [] };
+  const cur = { key, nodes: [], layerGains: [], t0: now - (opt.offset || 0), m };
   const main = A.buffers[key];
   if (main) {
     const n = startStem(main, m, 0, now, opt.offset);
@@ -99,6 +110,37 @@ A.setLayers = function (n, t) {
     const target = i < n ? (m.stemGain || 0.9) : 0;
     g.gain.setTargetAtTime(target, A.ctx.currentTime, t != null ? t : 0.6);
   });
+};
+
+// where the current track is now, in seconds (follows the loop points)
+A.position = function () {
+  if (!A.cur || !A.ctx) return 0;
+  const m = A.cur.m || {}, buf = A.buffers[A.cur.key];
+  const end = m.loopEnd || (buf ? buf.duration : 0), ls = m.loopStart || 0;
+  let t = A.ctx.currentTime - A.cur.t0;
+  if (end > ls && t > end) t = ls + ((t - end) % (end - ls));
+  return Math.max(0, t);
+};
+A.length = function () {
+  if (!A.cur) return 0;
+  const m = A.cur.m || {}, buf = A.buffers[A.cur.key];
+  return m.loopEnd || (buf ? buf.duration : 0);
+};
+
+// n log-spaced band levels (0..1) of the music
+A.spectrum = function (n) {
+  if (!A.analyser) return null;
+  const N = A.analyser.frequencyBinCount;
+  if (!A._fd || A._fd.length !== N) A._fd = new Uint8Array(N);
+  A.analyser.getByteFrequencyData(A._fd);
+  const out = new Array(n), lo = 2, hi = N * 0.5;
+  for (let i = 0; i < n; i++) {
+    const b0 = Math.floor(lo * Math.pow(hi / lo, i / n)), b1 = Math.max(b0 + 1, Math.floor(lo * Math.pow(hi / lo, (i + 1) / n)));
+    let v = 0;
+    for (let b = b0; b < b1; b++) v = Math.max(v, A._fd[b]);
+    out[i] = v / 255;
+  }
+  return out;
 };
 
 A.stopMusic = function (fade) {

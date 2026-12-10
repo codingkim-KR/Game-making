@@ -176,6 +176,7 @@ class Title extends Phaser.Scene {
     if (G.hasSave()) items.push(['이어하기', () => this.start(false)]);
     items.push(['처음부터', () => this.start(true)]);
     items.push(['설정', () => this.scene.launch('Settings', { from: 'Title' }) && this.scene.pause()]);
+    items.push(['음악실', () => { if (this.credText) this.credits(); this.scene.launch('MusicRoom'); this.scene.pause(); }]);
     items.push(['만든 이', () => this.credits()]);
     this.items = items;
     this.sel = 0;
@@ -227,6 +228,118 @@ class Title extends Phaser.Scene {
       if (I.pressed('mDown')) { this.sel = (this.sel + 1) % this.items.length; this.refresh(); AU.sfx('tick'); }
       if (I.pressed('act')) this.choose();
     }
+  }
+}
+
+// ================================================================== Music room (a track shows up once the player has heard it)
+const TRACK_LIST = [
+  ['title', '윤슬', '타이틀'],
+  ['night', '자정을 앞둔 밤', '프롤로그'],
+  ['bandi', '반디', '등불 속의 불씨'],
+  ['home', '등대지기의 집', '할아버지의 집'],
+  ['village', '멈춘 새벽', '1장 · 마을'],
+  ['boss', '깨어나는 것들', '보스'],
+  ['memory', '기억', '추억 장면'],
+  ['forest', '바람이 멈춘 숲', '2장 · 숲'],
+  ['tower', '등대의 심장', '3장 · 등대'],
+  ['final', '자정의 그림자', '최종 보스'],
+  ['ending', '새벽을 켜다', '엔딩'],
+];
+class MusicRoom extends Phaser.Scene {
+  constructor() { super('MusicRoom'); }
+  create() {
+    this.inp = new Input(this);
+    const heard = AU.heard();
+    heard.title = 1;
+    this.add.rectangle(320, 180, 640, 360, 0x0b0a14, 0.86);
+    this.add.nineslice(320, 182, 'atlas', 'panel', 290, 156, 8, 8, 8, 8).setScale(2);
+    txt(this, 320, 18, '음악실', 'g11b', { origin: [0.5, 0.5], tint: 0xfdf3d0 });
+    this.list = TRACK_LIST.map(([key, name, where], i) => {
+      const open = !!heard[key];
+      const y = 54 + i * 24;
+      const num = txt(this, 52, y, String(i + 1).padStart(2, '0'), 'g9', { origin: [0, 0.5], tint: 0x6f6776 });
+      const t = txt(this, 76, y, open ? name : '· · ·', 'g11', { origin: [0, 0.5], tint: open ? 0xc7dcd0 : 0x6f6776 });
+      t.setInteractive({ useHandCursor: true });
+      t.on('pointerdown', () => { this.sel = i; this.play(); });
+      return { key, name, where, open, num, t };
+    });
+    this.cursor = this.add.image(0, 0, 'atlas', 'cursor').setScale(2);
+    // now playing: spectrum bars, title, place in the story, position in the loop
+    this.bars = this.add.graphics();
+    this.npName = txt(this, 456, 210, '', 'g11b', { origin: [0.5, 0.5], tint: 0xfdf3d0 });
+    this.npWhere = txt(this, 456, 232, '', 'g9', { origin: [0.5, 0.5], tint: 0x9babb2 });
+    this.npTime = txt(this, 456, 252, '', 'g9', { origin: [0.5, 0.5], tint: 0x9babb2 });
+    this.npLayers = txt(this, 456, 280, '', 'g9', { origin: [0.5, 0.5], tint: 0x8ff8e2, center: true });
+    const got = this.list.filter(r => r.open).length;
+    txt(this, 456, 304, `들은 곡 ${got} / ${TRACK_LIST.length}` + (got < TRACK_LIST.length ? '  ·  이야기를 진행하면 늘어나요' : ''), 'g9', { origin: [0.5, 0.5], tint: 0x6f6776 });
+    const touch = this.sys.game.device.input.touch;
+    const back = txt(this, 320, 346, touch ? '여기를 눌러 돌아가기' : '[Z] 듣기   [C] 악기 층 바꾸기   [Esc] 돌아가기', 'g9', { origin: [0.5, 0.5], tint: 0x9babb2 });
+    back.setInteractive({ useHandCursor: true }); back.on('pointerdown', () => this.close());
+    this.sel = Math.max(0, this.list.findIndex(r => r.key === (AU.cur && AU.cur.key)));
+    this.playing = AU.cur ? AU.cur.key : null;
+    this.layers = 3;
+    this.refresh();
+  }
+  refresh() {
+    this.list.forEach((r, i) => {
+      const on = i === this.sel, now = r.key === this.playing;
+      r.t.setTint(!r.open ? (on ? 0x9babb2 : 0x6f6776) : now ? 0x8ff8e2 : on ? 0xfbff86 : 0xc7dcd0);
+      r.num.setTint(now ? 0x8ff8e2 : 0x6f6776);
+    });
+    const r = this.list[this.sel];
+    this.cursor.setPosition(r.num.x - 12, r.t.y);
+    const p = this.list.find(x => x.key === this.playing);
+    this.npName.setText(p ? p.name : '');
+    this.npWhere.setText(p ? p.where : '');
+    const m = (AU.manifest || {})[this.playing] || {};
+    this.npLayers.setText(m.stems ? `악기 층 ${this.layers} / ${m.stems.length}\n(게임에서는 메아리 수만큼 더해져요)` : '');
+  }
+  play() {
+    const r = this.list[this.sel];
+    if (!r.open) { AU.sfx('fizzle', { vol: 0.6 }); return; }
+    AU.sfx('select');
+    if (this.playing === r.key) return;
+    this.playing = r.key;
+    AU.setLayers(this.layers, 0.01);
+    AU.music(r.key, { fade: 0.6, fadeIn: 0.8, restart: true });
+    this.refresh();
+  }
+  close() {
+    if (this.closing) return;
+    this.closing = true;
+    AU.sfx('tick');
+    AU.setLayers(0, 0.3);
+    AU.music('title', { fade: 0.8, fadeIn: 1.5 });
+    this.scene.stop();
+    this.scene.resume('Title');
+  }
+  update() {
+    this.inp.poll();
+    const I = this.inp;
+    if (I.pressed('mUp')) { this.sel = (this.sel + this.list.length - 1) % this.list.length; AU.sfx('tick'); this.refresh(); }
+    if (I.pressed('mDown')) { this.sel = (this.sel + 1) % this.list.length; AU.sfx('tick'); this.refresh(); }
+    if (I.pressed('act')) this.play();
+    if (I.pressed('rewind')) {
+      const m = (AU.manifest || {})[this.playing] || {};
+      if (m.stems) { this.layers = (this.layers + 1) % (m.stems.length + 1); AU.setLayers(this.layers, 0.25); AU.sfx('tick'); this.refresh(); }
+    }
+    if (I.pressed('pause') || I.pressed('back')) { this.close(); return; }
+    // spectrum bars over a soft floor line
+    const g = this.bars, lv = AU.spectrum ? AU.spectrum(28) : null;
+    g.clear();
+    const x0 = 344, w = 8, gap = 0, base = 184, hmax = 110;
+    g.fillStyle(0x2e222f, 0.9).fillRect(x0 - 6, base + 2, 28 * (w + gap) + 12, 2);
+    for (let i = 0; i < 28; i++) {
+      const v = lv ? Math.pow(lv[i], 1.6) : 0;
+      const h = Math.max(2, Math.round(v * hmax / 2) * 2);
+      const col = ECHO_COL[Math.floor(i / 7) % 4];
+      g.fillStyle(col, 0.85).fillRect(x0 + i * (w + gap), base - h, w - 2, h);
+      g.fillStyle(0xfdf3d0, 0.9).fillRect(x0 + i * (w + gap), base - h - 2, w - 2, 2);
+    }
+    if (this.playing && AU.cur) {
+      const f = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+      this.npTime.setText(`${f(AU.position())} / ${f(AU.length())}  (반복)`);
+    } else this.npTime.setText(this.playing ? '' : '[Z]로 곡을 골라 들어 보세요');
   }
 }
 
@@ -1707,7 +1820,7 @@ window.addEventListener('load', () => {
     type: Phaser.AUTO, parent: 'game', width: W, height: H, backgroundColor: '#0b0a14', pixelArt: true,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { gamepad: true, activePointers: 3 },
-    scene: [Boot, Title, World, UI, Settings, Ending],
+    scene: [Boot, Title, World, UI, Settings, MusicRoom, Ending],
   });
   window.YGAME = game;
   window.__Y = { world: () => game.scene.getScene('World'), ui: () => game.scene.getScene('UI'), G,
