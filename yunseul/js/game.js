@@ -622,7 +622,7 @@ class World extends Phaser.Scene {
     // lighting
     this.ambient = Phaser.Display.Color.ValueToColor(def.ambient != null ? def.ambient : 0x6878b4);
     // after the ending the lamp room stays the way the finale left it: lit, in warm dawn light
-    if (id === 'l3' && !this.replay && G.save.flags.ended) { this.ambient = Phaser.Display.Color.ValueToColor(0xffe2c4); this.extraLights = [[PW / 2, 20, 200, 0xffe8b0, 1]]; }
+    if (id === 'l3' && !this.replay && G.save.flags.ended) { this.ambient = Phaser.Display.Color.ValueToColor(0x5e4c6c); this.extraLights = [[PW / 2, 20, 160, 0xffe8b0, 0.9]]; }
     this.lightRT = this.add.renderTexture(0, 0, PW, PH).setOrigin(0).setDepth(D.LIGHT).setBlendMode(MULT);
     this.glows = [];
     // ambient motes (time dust, frozen in the air)
