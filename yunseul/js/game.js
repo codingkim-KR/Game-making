@@ -192,7 +192,17 @@ class Title extends Phaser.Scene {
     this.state = 'menu';
     this.press.destroy();
     const items = [];
-    if (G.hasSave()) items.push(['이어하기', () => this.start(false)]);
+    if (G.hasSave()) {
+      items.push(['이어하기', () => this.start(false)]);
+      // where the story save stands, bottom left over the dark island: chapter, room and play time
+      try {
+        const sv = JSON.parse(localStorage.getItem(SAVE_KEY)), def = ROOMS[sv.room];
+        if (def && !(sv.flags || {}).ended) {
+          const min = Math.max(1, Math.round((sv.play || 0) / 60000));
+          this.where = txt(this, 8, 338, `이어서: ${CH_NAME[def.chapter] || ''} · ${def.name} · ${min}분`, 'g9', { origin: [0, 1], tint: 0xc7dcd0 });
+        }
+      } catch (e) {}
+    }
     if (this.ended) items.push(['방 다시 하기', () => this.openRooms()]);
     items.push(['처음부터', () => this.start(true)]);
     items.push(['설정', () => this.scene.launch('Settings', { from: 'Title' }) && this.scene.pause()]);

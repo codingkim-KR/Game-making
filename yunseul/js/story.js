@@ -70,8 +70,7 @@ const SCENES = {
     ['call', 'takeLantern'],
     ['flag', 'hasLantern'],
     ['music', 'home', 2],
-    ['say', 'bandi', 'normal', '등대는 마을 동쪽 부두를 지나,\n절벽 숲 너머에 있어.'],
-    ['say', 'bandi', 'normal', '문은 아래쪽이야. 가자!'],
+    ['say', 'bandi', 'normal', '등대는 마을 동쪽 부두를 지나 절벽 숲 너머에 있어.\n문은 아래쪽이야. 가자!'],
   ],
   grandTalk: [
     ['say', 'hanui', 'sad', '숨을 들이쉬던 그대로 멈춰 있어.'],
