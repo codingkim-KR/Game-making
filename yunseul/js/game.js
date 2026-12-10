@@ -199,7 +199,12 @@ class Title extends Phaser.Scene {
     this.input2 = new Input(this);
     this.state = 'press';
     const touch = this.sys.game.device.input.touch;
-    this.press = txt(this, 320, 272, touch ? '화면을 눌러 시작' : 'Z 또는 Enter를 눌러 시작', 'g11', { origin: [0.5, 0.5], tint: 0xfdf3d0 });
+    // inside an embedded page the game may not have the keyboard yet: then a click is what starts it (and gives it the keys)
+    const pressText = () => touch ? '화면을 눌러 시작' : document.hasFocus() ? 'Z 또는 Enter를 눌러 시작' : '화면을 클릭해서 시작';
+    this.press = txt(this, 320, 272, pressText(), 'g11', { origin: [0.5, 0.5], tint: 0xfdf3d0 });
+    const onFocus = () => { if (this.state === 'press' && this.press && this.press.scene) this.press.setText(pressText()); };
+    window.addEventListener('focus', onFocus);
+    this.events.once('shutdown', () => window.removeEventListener('focus', onFocus));
     this.tweens.add({ targets: this.press, alpha: 0.45, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.foot = txt(this, 8, 352, 'v1.0 · 음악·그림·코드 모두 직접 제작', 'g9', { origin: [0, 1], tint: 0x9a8aa8 });
     this.input.on('pointerdown', (p) => { if (this.state === 'press') this.openMenu(); });
@@ -1009,10 +1014,12 @@ class World extends Phaser.Scene {
     if (this.flashPose > 0) this.flashPose -= dt / 16.67;
     if (!this.uiReady) return;
     const uiBusy = this.ui.busy(), uiWasBusy = this.uiWasBusy;
-    if (!this.replay && !['pause', 'keys', 'settings'].includes(this.ui.state)) G.save.play = (G.save.play || 0) + dt;   // play time, menus excluded
+    // the keyboard is somewhere else (another window, or the page around an embedded game): the room holds still until a click brings it back
+    const away = this.away = !this.sys.game.device.input.touch && G.device !== 'pad' && !this.bot && !document.hasFocus();
+    if (!this.replay && !away && !['pause', 'keys', 'settings'].includes(this.ui.state)) G.save.play = (G.save.play || 0) + dt;   // play time, menus excluded
     this.uiWasBusy = uiBusy;
     if (this.cutscene || this.transitioning || uiBusy || uiWasBusy) this.pendAct = this.pendFlash = false;
-    if (!this.cutscene && !this.transitioning && !uiBusy && !uiWasBusy) {
+    if (!this.cutscene && !this.transitioning && !uiBusy && !uiWasBusy && !away) {
       if (I.pressed('pause')) { this.ui.openPause(); }
       else if (I.pressed('hint')) { this.hintUsed = true; this.showHint(); }
       else { this.gameplay(dt, I); this.footsteps(I); }
@@ -1716,6 +1723,9 @@ class UI extends Phaser.Scene {
     this.roomName = txt(this, 10, 8, '', 'g9', { tint: 0xc7dcd0 });
     this.timer = txt(this, 630, 30, '', 'g9', { origin: [1, 0], tint: 0x9babb2 });
     this.keys = txt(this, 320, 350, '', 'g9', { origin: [0.5, 1], tint: 0x9babb2 });
+    this.awayBg = this.add.rectangle(320, 150, 250, 24, 0x0b0a14, 0.8).setVisible(false);
+    this.awayTip = txt(this, 320, 150, '화면을 클릭하면 이어서 할 수 있어요', 'g11', { origin: [0.5, 0.5], tint: 0xfdf3d0 }).setVisible(false);
+    this.awayT = 0;
     this.slots = [];
     this.tl = null; this.tlKey = null; this.tlSim = null; this.dodge = {}; this.keyRoom = null;   // reset what a previous visit left behind
     this.toastText = txt(this, 320, 40, '', 'g11', { origin: [0.5, 0.5], tint: 0xfdf3d0 }).setAlpha(0);
@@ -1757,6 +1767,9 @@ class UI extends Phaser.Scene {
 
   hud(w) {
     const sim = w.sim;
+    this.awayT = w.away && !w.cutscene && !this.state ? this.awayT + this.game.loop.delta : 0;
+    const showAway = this.awayT > 500;
+    this.awayBg.setVisible(showAway); this.awayTip.setVisible(showAway);
     const n = sim.maxEchoes;
     // HUD text fades out of the way when Hanui walks underneath it (room edges are play space too)
     const P = sim.player, px = P.x * 2, py = P.y * 2 - 12;
