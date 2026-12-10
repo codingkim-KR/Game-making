@@ -1844,16 +1844,17 @@ class UI extends Phaser.Scene {
       ['H', '반디의 힌트'],
       ['Shift', '4배속 · 대사 빨리 넘기기'],
       ['Esc', '잠시 멈춤'],
+      ['시간 줄', '시계 밑: 메아리가 레버·거울·섬광을 쓴 순간'],
     ];
     const objs = [];
     objs.push(this.add.rectangle(320, 180, 640, 360, 0x0b0a14, 0.78).setDepth(40));
-    objs.push(this.add.nineslice(320, 180, 'atlas', 'panel', 170, 130, 8, 8, 8, 8).setScale(2).setDepth(41));
-    objs.push(txt(this, 320, 70, '조작법', 'g11', { origin: [0.5, 0.5], tint: 0xfbff86 }).setDepth(42));
+    objs.push(this.add.nineslice(320, 184, 'atlas', 'panel', 178, 140, 8, 8, 8, 8).setScale(2).setDepth(41));
+    objs.push(txt(this, 320, 64, '조작법', 'g11', { origin: [0.5, 0.5], tint: 0xfbff86 }).setDepth(42));
     lines.forEach(([k, d], i) => {
-      objs.push(txt(this, 236, 94 + i * 19, k, 'g9', { origin: [1, 0], tint: 0xfbff86 }).setDepth(42));
-      objs.push(txt(this, 248, 94 + i * 19, d, 'g9', { tint: 0xc7dcd0 }).setDepth(42));
+      objs.push(txt(this, 226, 86 + i * 19, k, 'g9', { origin: [1, 0], tint: 0xfbff86 }).setDepth(42));
+      objs.push(txt(this, 238, 86 + i * 19, d, 'g9', { tint: 0xc7dcd0 }).setDepth(42));
     });
-    objs.push(txt(this, 320, 278, '게임패드와 터치 화면도 쓸 수 있어요.  [Z] 닫기', 'g9', { origin: [0.5, 0.5], tint: 0x9babb2 }).setDepth(42));
+    objs.push(txt(this, 320, 290, '게임패드와 터치 화면도 쓸 수 있어요.  [Z] 닫기', 'g9', { origin: [0.5, 0.5], tint: 0x9babb2 }).setDepth(42));
     this.keyObjs = objs;
     this.keyT = 0;
   }
