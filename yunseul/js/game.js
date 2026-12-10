@@ -352,6 +352,7 @@ class World extends Phaser.Scene {
     }
     this.trailG = this.add.graphics().setDepth(D.TRAIL);
     this.coneG = this.add.graphics().setDepth(D.CONE);
+    this.coneTopG = this.add.graphics().setDepth(D.GLOW + 1);   // cone outline above the darkness, so sight lines read in dark rooms
     this.beamG = this.add.graphics().setDepth(D.BEAM).setBlendMode(ADD);
     this.fxG = this.add.graphics().setDepth(D.GLOW + 1);
 
@@ -646,8 +647,8 @@ class World extends Phaser.Scene {
   }
 
   drawCones() {
-    const g = this.coneG, sim = this.sim;
-    g.clear();
+    const g = this.coneG, gt = this.coneTopG, sim = this.sim;
+    g.clear(); gt.clear();
     for (const s of sim.sents) {
       if (s.state === 'stun') continue;
       const al = s.state === 'alert' || s.state === 'chase';
@@ -669,10 +670,10 @@ class World extends Phaser.Scene {
         }
         pts.push({ x: s.x + Math.cos(a) * d, y: s.y - 4 + Math.sin(a) * d });
       }
-      g.fillStyle(al ? 0xe83b3b : 0xfbff86, al ? 0.28 : 0.13);
+      g.fillStyle(al ? 0xe83b3b : 0xfbff86, al ? 0.28 : 0.15);
       g.fillPoints(pts, true);
-      g.lineStyle(1, al ? 0xe83b3b : 0xfbff86, al ? 0.5 : 0.25);
-      g.strokePoints(pts, true);
+      gt.lineStyle(1, al ? 0xff6b6b : 0xfbff86, al ? 0.55 : 0.28);
+      gt.strokePoints(pts, true);
     }
   }
 
@@ -1395,20 +1396,28 @@ class UI extends Phaser.Scene {
   hud(w) {
     const sim = w.sim;
     const n = sim.maxEchoes;
+    // HUD text fades out of the way when Hanui walks underneath it (room edges are play space too)
+    const P = sim.player, px = P.x * 2, py = P.y * 2 - 12;
+    const under = (x0, y0, x1, y1) => px > x0 - 18 && px < x1 + 18 && py > y0 - 26 && py < y1 + 22;
+    const ease = (k, hit) => { this.dodge = this.dodge || {}; const v = this.dodge[k] == null ? 1 : this.dodge[k]; return (this.dodge[k] = v + ((hit ? 0.22 : 1) - v) * 0.15); };
+    const aTop = ease('top', under(630 - n * 18 - 8, 0, 640, 40));
+    const aKeys = ease('keys', under(320 - this.keys.width / 2, 340, 320 + this.keys.width / 2, 352));
+    const aName = ease('name', under(0, 0, 14 + this.roomName.width, 22));
     while (this.slots.length < n) this.slots.push(this.add.image(0, 0, 'atlas', 'echo_empty').setScale(2));
     this.slots.forEach((s, i) => {
       s.setVisible(i < n && !w.cutscene);
       if (i >= n) return;
       s.setPosition(630 - (n - 1 - i) * 18 - 6, 16);
       const e = sim.echoes[i];
-      if (e) { s.setFrame(e.broken ? 'echo_used' : 'echo_full').setTint(ECHO_COL[i % 4]).setAlpha(e.broken ? 0.6 : 1); }
-      else s.setFrame('echo_empty').clearTint().setAlpha(0.9);
+      if (e) { s.setFrame(e.broken ? 'echo_used' : 'echo_full').setTint(ECHO_COL[i % 4]).setAlpha((e.broken ? 0.6 : 1) * aTop); }
+      else s.setFrame('echo_empty').clearTint().setAlpha(0.9 * aTop);
     });
     const show = !w.cutscene && n > 0;
-    this.timer.setVisible(show).setText(show ? (sim.t / 60).toFixed(1) + '초' : '');
+    this.timer.setVisible(show).setText(show ? (sim.t / 60).toFixed(1) + '초' : '').setAlpha(aTop);
     if (this.keyRoom !== w.roomId) { this.keyRoom = w.roomId; this.keyLine = keyBarText(w); }
-    this.keys.setVisible(!w.cutscene && G.settings.keys).setText(this.keyLine);
+    this.keys.setVisible(!w.cutscene && G.settings.keys).setText(this.keyLine).setAlpha(aKeys);
     this.roomName.setVisible(!w.cutscene);
+    if (!this.tweens.isTweening(this.roomName)) this.roomName.setAlpha(aName);
   }
 
   toast(s) {
