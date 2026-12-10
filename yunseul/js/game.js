@@ -318,6 +318,7 @@ class World extends Phaser.Scene {
     this.roomId = data.room || 'h1';
     this.entryArg = data.entry || null;
     this.transitioning = false;
+    this.roomTime = 0; this.roomCatches = 0; this.nudged = false; this.hintUsed = false;
   }
   create() {
     const id = this.roomId, def = ROOMS[id];
@@ -551,11 +552,14 @@ class World extends Phaser.Scene {
           r.spr.setFrame(since < 40 ? 'bell' + (1 + (Math.floor(since / 5) % 2)) : 'bell0');
           break;
         }
-        case 'crystal':
-          r.spr.setFrame(o.lit ? 'crystal1' : 'crystal0');
-          if (o.lit && !r.wasLit) { AU.sfx('crystal', { vol: 0.6, pan: (r.x / PW - 0.5) }); this.burst(r.x, r.y - 4, 0x8ff8e2, 6); }
-          r.wasLit = o.lit;
+        case 'crystal': {
+          // once the last boss is down every crystal keeps glowing, whoever stands in the light
+          const lit = o.lit || (this.sim.bossDown && this.def.boss && this.def.boss.kind === 'midnight');
+          r.spr.setFrame(lit ? 'crystal1' : 'crystal0');
+          if (lit && !r.wasLit) { AU.sfx('crystal', { vol: 0.6, pan: (r.x / PW - 0.5) }); this.burst(r.x, r.y - 4, 0x8ff8e2, 6); }
+          r.wasLit = lit;
           break;
+        }
         case 'mirror': r.spr.setFrame(o.m === '/' ? 'mirror_s' : 'mirror_b'); break;
         case 'sign': if (r.anim) r.spr.setFrame(r.anim[Math.floor(this.tick / 30) % r.anim.length]); break;
         case 'deco': if (r.anim) r.spr.setFrame(r.anim[Math.floor(this.tick / 6) % r.anim.length]); break;
@@ -722,8 +726,13 @@ class World extends Phaser.Scene {
     if (!this.uiReady) return;
     if (!this.cutscene && !this.transitioning && !this.ui.busy()) {
       if (I.pressed('pause')) { this.ui.openPause(); }
-      else if (I.pressed('hint')) { this.showHint(); }
+      else if (I.pressed('hint')) { this.hintUsed = true; this.showHint(); }
       else this.gameplay(dt, I);
+      // a gentle nudge toward the hint key when the player seems stuck (once per visit)
+      if (!this.hintUsed && !this.nudged && (this.def.hints || []).length && !G.save.solved[this.roomId]) {
+        this.roomTime = (this.roomTime || 0) + dt;
+        if (this.roomTime > 100000 || (this.roomCatches || 0) >= 4) { this.nudged = true; this.ui.toast('막혔다면 [H]를 눌러 봐. 반디가 도와줄게!'); }
+      }
     }
     this.updateActors(dt);
     this.syncChars(dt);
@@ -840,6 +849,7 @@ class World extends Phaser.Scene {
           if (G.settings.shake) this.cameras.main.shake(180, 0.006);
           this.burst(e.x, e.y - 6, 0xc6a8ff, 16);
           this.ui.toast({ fell: '발을 헛디뎠어…', crushed: '닫히는 문에 끼었어…', spray: '물보라에 휩쓸렸어…', gaze: '부엉이의 눈길에 붙들렸어…', hand: '시곗바늘에 휩쓸렸어…', gust: '바람에 떠밀렸어…' }[e.reason] || '멈춤이에게 붙잡혔어…');
+          this.roomCatches = (this.roomCatches || 0) + 1;
           break;
         case 'echoBreak': {
           AU.sfx('shatter', { pan });
@@ -1501,7 +1511,7 @@ class UI extends Phaser.Scene {
     this.ppanel = this.add.nineslice(320, 180, 'atlas', 'panel', 110, 92, 8, 8, 8, 8).setScale(2).setDepth(41);
     this.pitems = [
       ['계속하기', () => this.closePause()],
-      ['힌트 듣기', () => { this.closePause(); this.world && this.world.showHint(); }],
+      ['힌트 듣기', () => { this.closePause(); if (this.world) { this.world.hintUsed = true; this.world.showHint(); } }],
       ['조작법', () => { this.closePause(); this.openKeys(); }],
       ['메아리 모두 지우기', () => { const w = this.world; if (w) { w.sim.clearEchoes(); w.onEvents(); } this.closePause(); }],
       ['설정', () => { this.closePause(); this.scene.launch('Settings', { from: 'UI' }); this.state = 'settings'; }],
@@ -1568,7 +1578,7 @@ class UI extends Phaser.Scene {
     W2.add([stick, knob]);
     const btn = (x, y, label, key) => {
       const c = this.add.circle(x, y, 24, 0xffffff, 0.14).setStrokeStyle(2, 0xffffff, 0.35);
-      const t = txt(this, x, y, label, 'g11b', { origin: [0.5, 0.5] });
+      const t = txt(this, x, y, label, label === '≡' ? 'g11' : 'g11b', { origin: [0.5, 0.5] });
       c.setInteractive();
       c.on('pointerdown', () => { this.touchBtn(key, true); }); c.on('pointerup', () => this.touchBtn(key, false)); c.on('pointerout', () => this.touchBtn(key, false));
       W2.add([c, t]);
