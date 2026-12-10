@@ -24,6 +24,17 @@ const G = {
 window.YG = G;
 
 // ------------------------------------------------------------------ input (keyboard + gamepad + touch)
+// Physical keys by KeyboardEvent.code, for keys an input method swallowed: with the Korean IME in 한글 mode a letter key
+// can arrive as keyCode 229 / key "Process" (or as a jamo such as "ㅋ"), which Phaser cannot map, but its code still says
+// KeyZ. Only such events are recorded, so other layouts (AZERTY…) keep their usual mapping.
+const PHYS = {};
+(function () {
+  const ime = e => e.keyCode === 229 || e.key === 'Process' || (e.key && e.key.length === 1 && e.key.charCodeAt(0) > 0x7f);
+  window.addEventListener('keydown', e => { if (e.code && ime(e)) PHYS[e.code] = true; }, true);
+  window.addEventListener('keyup', e => { if (e.code) PHYS[e.code] = false; }, true);
+  window.addEventListener('blur', () => { for (const c in PHYS) PHYS[c] = false; });
+})();
+
 class Input {
   constructor(scene) {
     this.scene = scene;
@@ -46,17 +57,17 @@ class Input {
   }
   poll() {
     const k = this.k, p = this.padState() || {}, t = this.touch.btn;
-    const d = x => x.isDown;
+    const d = x => x.isDown, q = l => !!PHYS['Key' + l];
     const c = {
-      left: d(k.LEFT) || d(k.A), right: d(k.RIGHT) || d(k.D), up: d(k.UP) || d(k.W), down: d(k.DOWN) || d(k.S),
-      act: d(k.Z) || d(k.SPACE) || d(k.ENTER) || d(k.J) || !!p.act || !!t.act,
-      flash: d(k.X) || d(k.K) || !!p.flash || !!t.flash,
-      rewind: d(k.C) || d(k.L) || !!p.rewind || !!t.rewind,
-      retry: d(k.R) || !!p.retry || !!t.retry,
-      undo: d(k.V) || d(k.BACKSPACE) || !!p.undo,
-      hint: d(k.H) || !!p.hint,
-      pause: d(k.ESC) || d(k.P) || !!p.pause || !!t.pause,
-      back: d(k.ESC) || d(k.X) || !!p.back,
+      left: d(k.LEFT) || d(k.A) || q('A'), right: d(k.RIGHT) || d(k.D) || q('D'), up: d(k.UP) || d(k.W) || q('W'), down: d(k.DOWN) || d(k.S) || q('S'),
+      act: d(k.Z) || d(k.SPACE) || d(k.ENTER) || d(k.J) || q('Z') || q('J') || !!p.act || !!t.act,
+      flash: d(k.X) || d(k.K) || q('X') || q('K') || !!p.flash || !!t.flash,
+      rewind: d(k.C) || d(k.L) || q('C') || q('L') || !!p.rewind || !!t.rewind,
+      retry: d(k.R) || q('R') || !!p.retry || !!t.retry,
+      undo: d(k.V) || d(k.BACKSPACE) || q('V') || !!p.undo,
+      hint: d(k.H) || q('H') || !!p.hint,
+      pause: d(k.ESC) || d(k.P) || q('P') || !!p.pause || !!t.pause,
+      back: d(k.ESC) || d(k.X) || q('X') || !!p.back,
       fast: d(k.SHIFT) || !!p.fast,
     };
     let mx = (c.right ? 1 : 0) - (c.left ? 1 : 0), my = (c.down ? 1 : 0) - (c.up ? 1 : 0);
