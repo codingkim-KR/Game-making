@@ -159,9 +159,10 @@ class Title extends Phaser.Scene {
     this.tweens.add({ targets: this.sub, alpha: 1, duration: 1400, delay: 1200 });
     this.input2 = new Input(this);
     this.state = 'press';
-    this.press = txt(this, 320, 272, 'Z · Enter · 화면을 눌러 시작', 'g9', { origin: [0.5, 0.5], tint: 0xffffff });
-    this.tweens.add({ targets: this.press, alpha: 0.25, duration: 900, yoyo: true, repeat: -1 });
-    this.foot = txt(this, 632, 352, 'v1.0 · 음악·그림·코드 모두 직접 제작', 'g9', { origin: [1, 1], tint: 0x7f708a, shadow: false });
+    const touch = this.sys.game.device.input.touch;
+    this.press = txt(this, 320, 272, touch ? '화면을 눌러 시작' : 'Z 또는 Enter를 눌러 시작', 'g11', { origin: [0.5, 0.5], tint: 0xfdf3d0 });
+    this.tweens.add({ targets: this.press, alpha: 0.45, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.foot = txt(this, 8, 352, 'v1.0 · 음악·그림·코드 모두 직접 제작', 'g9', { origin: [0, 1], tint: 0x9a8aa8 });
     this.input.on('pointerdown', (p) => { if (this.state === 'press') this.openMenu(); });
     this.t = 0;
   }
@@ -869,7 +870,7 @@ class World extends Phaser.Scene {
         case 'talk': this.talk(e.obj); break;
         case 'bossWin': this.bossWin(); break;
         case 'spray': AU.sfx('splash', { pan, vol: 0.7 }); break;
-        case 'clockTick': AU.sfx('tick', { vol: e.big ? 0.55 : 0.4, rate: e.big ? 1 : 0.7 }); break;
+        case 'clockTick': AU.sfx('clock', { vol: e.big ? 0.6 : 0.45, rate: e.big ? 1 : 0.75 }); break;
         default: if (e.sfx) AU.sfx(e.sfx, { pan }); break;
       }
     }
@@ -1302,6 +1303,21 @@ class World extends Phaser.Scene {
   }
 }
 
+// the key bar only lists what this room actually uses
+function keyBarText(w) {
+  const sim = w.sim, def = w.def || {};
+  const has = (...ts) => (sim.objs || []).some(o => ts.includes(o.type));
+  const parts = [];
+  if (!sim.maxEchoes) parts.push('[방향키] 걷기');
+  if (has('lever', 'mirror', 'npc', 'sign') || !sim.maxEchoes) parts.push('[Z] 살펴보기');
+  if (has('bell', 'brazier') || (sim.sentDefs || []).some(o => !o.immune)) parts.push('[X] 등불');
+  if (sim.maxEchoes) parts.push('[C] 되감기', '[R] 다시', '[V] 메아리 지우기');
+  else if (sim.boss || (sim.sentDefs || []).length) parts.push('[R] 다시');
+  if ((def.hints || []).length) parts.push('[H] 힌트');
+  parts.push('[Esc] 메뉴');
+  return parts.join('  ');
+}
+
 // ================================================================== UI overlay (HUD, dialogue, menus)
 class UI extends Phaser.Scene {
   constructor() { super('UI'); }
@@ -1365,8 +1381,8 @@ class UI extends Phaser.Scene {
     });
     const show = !w.cutscene && n > 0;
     this.timer.setVisible(show).setText(show ? (sim.t / 60).toFixed(1) + '초' : '');
-    this.keys.setVisible(show && G.settings.keys).setText('[Z] 살펴보기  [X] 등불  [C] 되감기  [R] 다시  [V] 메아리 지우기  [H] 힌트');
-    if (!n && !w.cutscene && G.settings.keys) this.keys.setVisible(true).setText('[방향키] 걷기  [Z] 살펴보기  [Esc] 메뉴');
+    if (this.keyRoom !== w.roomId) { this.keyRoom = w.roomId; this.keyLine = keyBarText(w); }
+    this.keys.setVisible(!w.cutscene && G.settings.keys).setText(this.keyLine);
     this.roomName.setVisible(!w.cutscene);
   }
 
@@ -1444,7 +1460,9 @@ class UI extends Phaser.Scene {
     const I = this.inp;
     if (this.state === 'say') {
       const speed = [0.5, 1, 2][G.settings.textSpeed != null ? G.settings.textSpeed : 1] || 1;
+      const ff = I.down('fast');   // hold Shift to fast-forward dialogue
       if (this.shown < this.full.length) {
+        if (ff) this.charT = 1e9;
         this.charT += dt * 0.045 * speed;
         let adv = false;
         while (this.charT >= 1 && this.shown < this.full.length) {
@@ -1458,7 +1476,9 @@ class UI extends Phaser.Scene {
         if (I.pressed('act')) { this.shown = this.full.length; this.body.setText(this.full); }
       } else {
         this.arrow.setVisible(true).setY(336 + (Math.floor(time / 300) % 2));
-        if (I.pressed('act') || I.pressed('back')) {
+        this.ffT = ff ? (this.ffT || 0) + dt : 0;
+        if (I.pressed('act') || I.pressed('back') || this.ffT > 260) {
+          this.ffT = 0;
           AU.sfx('tick', { vol: 0.5 });
           this.state = null;
           this.dlg.setVisible(false);
@@ -1467,8 +1487,9 @@ class UI extends Phaser.Scene {
       }
     } else if (this.state === 'narr') {
       this.narrReady += dt;
-      if (this.narrReady > 600 && (I.pressed('act') || I.pressed('back'))) { this.state = null; const f = this.onDone; this.onDone = null; f && f(); }
+      if (this.narrReady > 600 && (I.pressed('act') || I.pressed('back') || (I.down('fast') && this.narrReady > 900))) { this.state = null; const f = this.onDone; this.onDone = null; f && f(); }
     } else if (this.state === 'pause') this.pauseUpdate(I);
+    else if (this.state === 'keys') { this.keyT += dt; if (this.keyT > 200 && (I.pressed('act') || I.pressed('pause') || I.pressed('back'))) { AU.sfx('tick'); this.closeKeys(); } }
   }
 
   // ---- pause menu
@@ -1481,6 +1502,7 @@ class UI extends Phaser.Scene {
     this.pitems = [
       ['계속하기', () => this.closePause()],
       ['힌트 듣기', () => { this.closePause(); this.world && this.world.showHint(); }],
+      ['조작법', () => { this.closePause(); this.openKeys(); }],
       ['메아리 모두 지우기', () => { const w = this.world; if (w) { w.sim.clearEchoes(); w.onEvents(); } this.closePause(); }],
       ['설정', () => { this.closePause(); this.scene.launch('Settings', { from: 'UI' }); this.state = 'settings'; }],
       ['타이틀로', () => { this.closePause(); AU.stopMusic(0.8); const w = this.world; this.scene.stop('World'); this.scene.stop('UI'); this.scene.start('Title'); }],
@@ -1497,6 +1519,38 @@ class UI extends Phaser.Scene {
     if (I.pressed('mDown')) { this.psel = (this.psel + 1) % this.pitems.length; this.prefresh(); AU.sfx('tick'); }
     if (I.pressed('act')) { AU.sfx('select'); this.pitems[this.psel][1](); }
     else if (I.pressed('pause')) this.closePause();
+  }
+  openKeys() {
+    this.state = 'keys';
+    AU.muffle(true);
+    const lines = [
+      ['방향키 · WASD', '걷기'],
+      ['Z', '살펴보기 · 레버 · 거울 · 대사 넘기기'],
+      ['X', '등불 섬광 (종 · 가로등 · 석등, 멈춤이 굳히기)'],
+      ['C', '되감기: 방금까지의 나를 메아리로 남기기'],
+      ['R', '이번 시도만 다시 (길게: 메아리 모두 지우기)'],
+      ['V', '마지막 메아리 지우기'],
+      ['H', '반디의 힌트'],
+      ['Shift', '4배속 · 대사 빨리 넘기기'],
+      ['Esc', '잠시 멈춤'],
+    ];
+    const objs = [];
+    objs.push(this.add.rectangle(320, 180, 640, 360, 0x0b0a14, 0.78).setDepth(40));
+    objs.push(this.add.nineslice(320, 180, 'atlas', 'panel', 170, 130, 8, 8, 8, 8).setScale(2).setDepth(41));
+    objs.push(txt(this, 320, 70, '조작법', 'g11', { origin: [0.5, 0.5], tint: 0xfbff86 }).setDepth(42));
+    lines.forEach(([k, d], i) => {
+      objs.push(txt(this, 236, 94 + i * 19, k, 'g9', { origin: [1, 0], tint: 0xfbff86 }).setDepth(42));
+      objs.push(txt(this, 248, 94 + i * 19, d, 'g9', { tint: 0xc7dcd0 }).setDepth(42));
+    });
+    objs.push(txt(this, 320, 278, '게임패드와 터치 화면도 쓸 수 있어요.  [Z] 닫기', 'g9', { origin: [0.5, 0.5], tint: 0x9babb2 }).setDepth(42));
+    this.keyObjs = objs;
+    this.keyT = 0;
+  }
+  closeKeys() {
+    (this.keyObjs || []).forEach(o => o.destroy());
+    this.keyObjs = null;
+    this.state = null;
+    this.openPause();
   }
   closePause() {
     if (this.state === 'pause') this.state = null;

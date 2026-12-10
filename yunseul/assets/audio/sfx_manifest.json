@@ -106,5 +106,8 @@
  },
  "sfx:card": {
   "url": "assets/audio/sfx_card.mp3"
+ },
+ "sfx:clock": {
+  "url": "assets/audio/sfx_clock.mp3"
  }
 }

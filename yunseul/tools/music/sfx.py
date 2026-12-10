@@ -337,6 +337,19 @@ def fx_crystal():
     return small_room(out, 0.45, 1.2)
 
 
+def fx_clock():
+    # grandfather-clock "tock": a short click, a hollow wooden body and a little room
+    out = np.zeros(int(SR * 0.6))
+    mixat(out, tick(2600, 0.012, 0.7)[:int(SR * 0.04)], 0)
+    n, t = T(0.3)
+    body = np.sin(2 * np.pi * 330 * t) * np.exp(-t * 26) * 0.6 + np.sin(2 * np.pi * 495 * t) * np.exp(-t * 38) * 0.3
+    mixat(out, body, 0.002)
+    m = int(SR * 0.06)
+    nz = np.random.RandomState(3).randn(m) * np.exp(-np.arange(m) / SR * 80)
+    mixat(out, bp(nz, 900, 2400) * 0.5, 0)
+    return small_room(out, 0.35, 0.9)
+
+
 def fx_heal():
     out = np.zeros(int(SR * 2.0))
     for k, nm in enumerate(['D5', 'A5', 'D6', 'F#6', 'A6', 'D7']):
