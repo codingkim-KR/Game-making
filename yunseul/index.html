@@ -10,10 +10,15 @@
   #game { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
   canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
   #noscript { color: #c7dcd0; font: 14px sans-serif; text-align: center; padding-top: 40vh; }
+  /* phones held upright: the game is wide, so suggest turning the phone (tap to dismiss) */
+  #rotate { display: none; position: fixed; left: 0; right: 0; top: 0; padding: 14px 16px; z-index: 10;
+    background: rgba(20, 16, 30, 0.92); color: #fdf3d0; font: 15px/1.5 sans-serif; text-align: center; }
+  @media (orientation: portrait) and (pointer: coarse) { #rotate.show { display: block; } }
 </style>
 </head>
 <body>
 <div id="game"></div>
+<div id="rotate" class="show" onclick="this.classList.remove('show')">화면을 가로로 돌리면 더 크게 즐길 수 있어요 ↻<br><small style="color:#9babb2">(눌러서 닫기)</small></div>
 <script src="lib/phaser.min.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/bosses.js"></script>
