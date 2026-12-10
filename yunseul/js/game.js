@@ -569,7 +569,7 @@ class World extends Phaser.Scene {
     // the scene object is reused for every room: per-room state starts fresh here
     this.hintN = 0; this.holdR = 0; this.holdDone = false; this.stepPhase = -1; this.uiWasBusy = false; this.bot = null;
     this.pendAct = false; this.pendFlash = false; this.midT = 0;
-    this.storyOn = {};
+    this.storyOn = {}; this.blockedAt = -1e9;
   }
   create() {
     const id = this.roomId, def = ROOMS[id];
@@ -1125,7 +1125,11 @@ class World extends Phaser.Scene {
       if (tx === o.tx && ty === o.ty) {
         if (o.needFlag && !G.save.flags[o.needFlag]) {   // not yet: step back inside and say why
           P.y = (o.ty - 1) * T + 10; P.dir = 'u';
-          if (o.needText) this.runScript([['say', 'hanui', 'sad', o.needText]]);
+          // she says why once; walking into it again right after (say, still holding the key) only holds her back
+          if (o.needText && this.time.now - this.blockedAt > 3000) {
+            this.blockedAt = Infinity;   // until the line is closed
+            Promise.resolve(this.runScript([['say', 'hanui', 'sad', o.needText]])).then(() => { this.blockedAt = this.time.now; });
+          }
           return false;
         }
         const [ax, ay] = o.at;
