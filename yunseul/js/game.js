@@ -1927,8 +1927,17 @@ class UI extends Phaser.Scene {
   openKeys() {
     this.state = 'keys';
     AU.muffle(true);
-    const pad = G.device === 'pad';
-    const lines = [
+    const pad = G.device === 'pad', touch = !pad && this.sys.game.device.input.touch;
+    const lines = touch ? [
+      ['왼쪽 원', '끌어서 걷기'],
+      ['Z', '살펴보기 · 레버 · 거울'],
+      ['X', '등불 섬광 (종 · 가로등 · 석등, 멈춤이 굳히기)'],
+      ['C', '되감기: 방금까지의 나를 메아리로 남기기'],
+      ['R', '이번 시도만 다시 (길게: 메아리 모두 지우기)'],
+      ['≡', '메뉴: 힌트 · 메아리 지우기 · 설정'],
+      ['대사', '대사창이나 화면을 눌러서 넘기기'],
+      ['시간 줄', '시계 밑: 메아리가 레버·거울·섬광을 쓴 순간'],
+    ] : [
       [pad ? '스틱 · 십자키' : '방향키 · WASD', '걷기'],
       [pad ? 'A' : 'Z', '살펴보기 · 레버 · 거울 · 대사 넘기기'],
       ['X', '등불 섬광 (종 · 가로등 · 석등, 멈춤이 굳히기)'],
@@ -1948,7 +1957,7 @@ class UI extends Phaser.Scene {
       objs.push(txt(this, 226, 86 + i * 19, k, 'g9', { origin: [1, 0], tint: 0xfbff86 }).setDepth(42));
       objs.push(txt(this, 238, 86 + i * 19, d, 'g9', { tint: 0xc7dcd0 }).setDepth(42));
     });
-    objs.push(txt(this, 320, 290, pad ? '키보드와 터치 화면도 쓸 수 있어요.  [A] 닫기' : '게임패드와 터치 화면도 쓸 수 있어요.  [Z] 닫기', 'g9', { origin: [0.5, 0.5], tint: 0x9babb2 }).setDepth(42));
+    objs.push(txt(this, 320, 290, pad ? '키보드와 터치 화면도 쓸 수 있어요.  [A] 닫기' : touch ? '키보드와 게임패드도 쓸 수 있어요.  화면을 눌러 닫기' : '게임패드와 터치 화면도 쓸 수 있어요.  [Z] 닫기', 'g9', { origin: [0.5, 0.5], tint: 0x9babb2 }).setDepth(42));
     this.keyObjs = objs;
     this.keyT = 0;
   }
