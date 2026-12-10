@@ -371,8 +371,8 @@ room({
     d: { type: 'crystal', id: 'c2' },
   },
   boss: { kind: 'midnight', at: [9, 6], goal: ['c1', 'c2', 'c3'], out: 'calm',
-    hands: [{ start: -90, speed: 40, len: 6, w: 6 }, { start: 150, speed: -24, len: 4, w: 7 }] },
-  hints: ['태엽 거울은 돌린 뒤 3초가 지나면 제자리로 돌아가. 세 거울이 동시에 돌아가 있어야 해.', '시곗바늘이 지나가는 순간을 피해서 거울 옆에 서. 메아리 셋이 각자 거울 하나씩 맡는 거야.'],
+    hands: [{ start: -90, step: 30, every: 1.0, snap: 0.15, len: 4.5, w: 6 }, { start: 150, step: 30, every: 3.0, snap: 0.3, len: 3, w: 7 }] },
+  hints: ['시곗바늘은 째깍 하고 한 칸씩 움직여. 다음에 멈출 자리가 흐릿하게 보이니까, 그 부채꼴 밖에 서 있으면 안전해.', '태엽 거울은 돌린 뒤 3초가 지나면 제자리로 돌아가. 너와 메아리 둘이 거울을 하나씩 맡아서, 3초 안에 모두 돌려.'],
 });
 
 root.ROOMS = ROOMS;

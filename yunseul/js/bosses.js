@@ -99,21 +99,41 @@ Sim.BOSSES.owl = function (def, sim) {
 };
 
 // ---------------------------------------------------------------- 3장: 자정의 그림자 (the midnight shadow)
-// Two clock hands sweep around the room's centre. Bring light to every crystal at once.
+// Clock hands sweep around the room's centre. A hand with `every` ticks like a real clock: it rests,
+// then snaps `step` degrees in the last `snap` seconds of each beat, so its next position can be shown
+// ahead of time. Bring light to every crystal at once.
 Sim.BOSSES.midnight = function (def, sim) {
   const cfg = def;
   const cx = cfg.at[0] * T + 8, cy = cfg.at[1] * T + 8;
+  const D2R = Math.PI / 180;
+  const beat = (h) => Math.round(h.every * 60), snapT = (h) => Math.max(1, Math.round((h.snap || 0.15) * 60));
+  const angle = (h, t) => {
+    if (!h.every) return (h.start + (t / 60) * h.speed) * D2R;
+    const per = beat(h), sn = snapT(h), n = Math.floor(t / per), ph = t - n * per;
+    let f = ph < per - sn ? 0 : (ph - (per - sn)) / sn;
+    f = f * f * (3 - 2 * f);
+    return (h.start + h.step * (n + f)) * D2R;
+  };
   return {
-    kind: 'midnight',
+    kind: 'midnight', cx, cy,
     defeated: !!(sim.solved || sim.bossDown),
     hands: [],
+    angle,
     step(sim) {
       this.hands = [];
       if (this.defeated) return;
       const t = sim.t;
       for (const h of cfg.hands) {
-        const a = (h.start * Math.PI / 180) + (t / 60) * (h.speed * Math.PI / 180);
-        this.hands.push({ a, len: h.len * T, w: h.w || 7 });
+        const a = angle(h, t);
+        const v = { a, len: h.len * T, w: h.w || 7, next: a, warn: 0, from: a };
+        if (h.every) {
+          const per = beat(h), sn = snapT(h), n = Math.floor(t / per), ph = t - n * per;
+          v.from = (h.start + h.step * n) * D2R;
+          v.next = (h.start + h.step * (n + 1)) * D2R;
+          v.warn = Math.min(1, ph / Math.max(1, per - sn));
+          if (ph === per - sn) sim.emit({ type: 'clockTick', big: h.len >= 5 });
+        }
+        this.hands.push(v);
         const hit = (b) => {
           const dx = b.x - cx, dy = b.y - cy;
           const along = dx * Math.cos(a) + dy * Math.sin(a);

@@ -869,6 +869,7 @@ class World extends Phaser.Scene {
         case 'talk': this.talk(e.obj); break;
         case 'bossWin': this.bossWin(); break;
         case 'spray': AU.sfx('splash', { pan, vol: 0.7 }); break;
+        case 'clockTick': AU.sfx('tick', { vol: e.big ? 0.55 : 0.4, rate: e.big ? 1 : 0.7 }); break;
         default: if (e.sfx) AU.sfx(e.sfx, { pan }); break;
       }
     }
@@ -1246,12 +1247,29 @@ class World extends Phaser.Scene {
       if (!v.gone && b) {
         v.body.setFrame('shadow' + (Math.floor(tk / 12) % 3));
         v.aura.setAlpha(0.35 + 0.1 * Math.sin(tk * 0.05));
-        for (const h of b.hands || []) {
+        // the floor becomes a clock face: twelve marks just beyond the longest hand
+        const hs = b.hands || [];
+        const R0 = Math.max(48, ...hs.map(h => h.len)) + 6;
+        for (let k = 0; k < 12; k++) {
+          const a = -Math.PI / 2 + k * Math.PI / 6, big = k % 3 === 0;
+          v.ga.fillStyle(big ? 0xd08cff : 0x9a6ab8, big ? 0.6 : 0.4).fillCircle(v.x + Math.cos(a) * R0, v.y + Math.sin(a) * R0, big ? 2 : 1);
+        }
+        for (const h of hs) {
+          // where the hand will snap to next: a faint wedge that darkens as the tick approaches
+          if (h.next !== h.a && h.warn > 0) {
+            const w2 = h.warn * h.warn, n = 8, pts = [{ x: v.x, y: v.y }];
+            for (let k = 0; k <= n; k++) { const a = h.from + (h.next - h.from) * k / n; pts.push({ x: v.x + Math.cos(a) * h.len, y: v.y + Math.sin(a) * h.len }); }
+            v.g.fillStyle(0xff6bd0, 0.1 + 0.25 * w2).fillPoints(pts, true);
+            v.ga.fillStyle(0xff6bd0, 0.04 + 0.12 * w2).fillPoints(pts, true);
+            const gx = v.x + Math.cos(h.next) * h.len, gy = v.y + Math.sin(h.next) * h.len;
+            v.ga.lineStyle(3, 0xffb0e8, 0.25 + 0.6 * w2).lineBetween(v.x + Math.cos(h.next) * 10, v.y + Math.sin(h.next) * 10, gx, gy);
+          }
           const x1 = v.x + Math.cos(h.a) * h.len, y1 = v.y + Math.sin(h.a) * h.len;
           v.g.lineStyle(h.w * 2 + 2, 0x2e222f, 0.55).lineBetween(v.x, v.y, x1, y1);
           v.g.lineStyle(h.w * 2 - 2, 0x6b3e75, 0.9).lineBetween(v.x, v.y, x1, y1);
           v.ga.lineStyle(2, 0xff6bd0, 0.8).lineBetween(v.x + Math.cos(h.a) * 10, v.y + Math.sin(h.a) * 10, x1, y1);
-          for (let k = 1; k <= 4; k++) L.push([v.x + Math.cos(h.a) * h.len * k / 4, v.y + Math.sin(h.a) * h.len * k / 4, 18, 0xff60c0, 0.5]);
+          v.g.fillStyle(0xff9be0, 0.9).fillCircle(x1, y1, 2);
+          for (let k = 1; k <= 3; k++) L.push([v.x + Math.cos(h.a) * h.len * k / 3, v.y + Math.sin(h.a) * h.len * k / 3, 18, 0xff60c0, 0.5]);
         }
         L.push([v.x, v.y - 10, 40, 0xb040ff, 0.7]);
       }
