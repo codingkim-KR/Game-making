@@ -235,10 +235,15 @@ class Title extends Phaser.Scene {
     const gap = items.length > 5 ? 20 : 22, y0 = items.length > 5 ? 228 : 236;
     this.menuTexts = items.map((it, i) => txt(this, 320, y0 + i * gap, it[0], 'g11', { origin: [0.5, 0.5], tint: 0xc7dcd0 }));
     this.cursor = this.add.image(0, 0, 'atlas', 'cursor').setScale(2);
-    this.menuTexts.forEach((t, i) => { t.setInteractive({ useHandCursor: true }); t.on('pointerdown', () => { this.sel = i; this.choose(); }); t.on('pointerover', () => { this.sel = i; }); });
+    this.menuTexts.forEach((t, i) => { t.setInteractive({ useHandCursor: true }); t.on('pointerdown', () => { this.sel = i; this.choose(); }); t.on('pointerover', () => { if (this.sel !== i) { this.sel = i; this.refresh(); } }); });
     this.refresh();
   }
   refresh() {
+    // moving off "처음부터" takes the "are you sure?" back, so a later single press can't wipe the save
+    if (this.confirmNew) {
+      const k = this.items.findIndex(it => it[0] === '처음부터');
+      if (k >= 0 && k !== this.sel) { this.confirmNew = false; this.menuTexts[k].setText('처음부터'); }
+    }
     this.menuTexts.forEach((t, i) => t.setTint(i === this.sel ? 0xfbff86 : 0x9babb2));
     const t = this.menuTexts[this.sel];
     this.cursor.setPosition(t.x - t.width / 2 - 16, t.y);
@@ -252,6 +257,7 @@ class Title extends Phaser.Scene {
     if (fresh && G.hasSave() && !this.confirmNew) {
       this.confirmNew = true;
       this.menuTexts[this.sel].setText('정말 처음부터? (한 번 더)');
+      this.refresh();   // the cursor moves out to the longer line
       return;
     }
     this.state = 'go';
