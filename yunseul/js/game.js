@@ -48,6 +48,8 @@ class Input {
     const kb = scene.input.keyboard;
     this.k = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,Z,X,C,R,V,H,P,SPACE,ENTER,ESC,SHIFT,BACKSPACE,J,K,L');
     kb.addCapture('UP,DOWN,LEFT,RIGHT,SPACE,SHIFT');
+    this.kLatch = {};
+    kb.on('keydown', e => { this.kLatch[e.keyCode] = true; });   // the plugin drops its listeners when the scene shuts down
     this.prev = {};
     this.cur = {};
     this.touch = { mx: 0, my: 0, btn: {}, latch: {} };
@@ -67,7 +69,9 @@ class Input {
     const k = this.k, p = this.padState() || {}, t = Object.assign({}, this.touch.btn);
     for (const n in this.touch.latch) if (this.touch.latch[n]) t[n] = true;
     this.touch.latch = {};
-    const d = x => x.isDown, q = l => !!PHYS['Key' + l];
+    // a key pressed and released between two frames still counts once (its keydown is latched until read)
+    const kl = this.kLatch; this.kLatch = {};
+    const d = x => x.isDown || !!kl[x.keyCode], q = l => !!PHYS['Key' + l];
     const c = {
       left: d(k.LEFT) || d(k.A) || q('A'), right: d(k.RIGHT) || d(k.D) || q('D'), up: d(k.UP) || d(k.W) || q('W'), down: d(k.DOWN) || d(k.S) || q('S'),
       act: d(k.Z) || d(k.SPACE) || d(k.ENTER) || d(k.J) || q('Z') || q('J') || !!p.act || !!t.act,
@@ -83,7 +87,7 @@ class Input {
     let mx = (c.right ? 1 : 0) - (c.left ? 1 : 0), my = (c.down ? 1 : 0) - (c.up ? 1 : 0);
     // which device spoke last decides how key names are written on screen
     if (Object.keys(p).some(n => n === 'mx' || n === 'my' ? Math.abs(p[n]) > 0.5 : p[n])) G.device = 'pad';
-    else if (Object.values(k).some(d) || Object.values(PHYS).some(Boolean)) G.device = 'kb';
+    else if (Object.values(k).some(x => x.isDown) || Object.values(PHYS).some(Boolean)) G.device = 'kb';
     if (p.mx || p.my) { mx += p.mx; my += p.my; }
     if (this.touch.mx || this.touch.my) { mx += this.touch.mx; my += this.touch.my; }
     c.mx = Math.max(-1, Math.min(1, mx)); c.my = Math.max(-1, Math.min(1, my));
@@ -2078,6 +2082,10 @@ window.addEventListener('load', () => {
     scene: [Boot, Title, World, UI, Settings, MusicRoom, RoomSelect, Ending],
   });
   window.YGAME = game;
+  // closing or leaving the tab keeps the latest play time and counters (rooms and story flags are saved as they happen)
+  const flush = () => { if (G.save) G.write(); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+  window.addEventListener('pagehide', flush);
   window.__Y = { world: () => game.scene.getScene('World'), ui: () => game.scene.getScene('UI'), G,
     drive: (list, fast) => { const w = game.scene.getScene('World'); w.sim.clearEchoes(); w.onEvents(); w.botFast = !!fast; w.bot = YBot.attempts(w.sim, list); },
     jump: (room, flags) => { Object.assign(G.save.flags, flags || {}); const w = game.scene.getScene('World'); w.scene.restart({ room }); } };
