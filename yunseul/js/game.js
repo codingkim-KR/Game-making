@@ -203,8 +203,8 @@ class Title extends Phaser.Scene {
     const pressText = () => touch ? '화면을 눌러 시작' : document.hasFocus() ? 'Z 또는 Enter를 눌러 시작' : '화면을 클릭해서 시작';
     this.press = txt(this, 320, 272, pressText(), 'g11', { origin: [0.5, 0.5], tint: 0xfdf3d0 });
     const onFocus = () => { if (this.state === 'press' && this.press && this.press.scene) this.press.setText(pressText()); };
-    window.addEventListener('focus', onFocus);
-    this.events.once('shutdown', () => window.removeEventListener('focus', onFocus));
+    window.addEventListener('focus', onFocus); window.addEventListener('blur', onFocus);
+    this.events.once('shutdown', () => { window.removeEventListener('focus', onFocus); window.removeEventListener('blur', onFocus); });
     this.tweens.add({ targets: this.press, alpha: 0.45, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.foot = txt(this, 8, 352, 'v1.0 · 음악·그림·코드 모두 직접 제작', 'g9', { origin: [0, 1], tint: 0x9a8aa8 });
     this.input.on('pointerdown', (p) => { if (this.state === 'press') this.openMenu(); });
