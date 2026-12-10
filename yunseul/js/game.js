@@ -1526,7 +1526,7 @@ class UI extends Phaser.Scene {
     const under = (x0, y0, x1, y1) => px > x0 - 18 && px < x1 + 18 && py > y0 - 26 && py < y1 + 22;
     const ease = (k, hit) => { this.dodge = this.dodge || {}; const v = this.dodge[k] == null ? 1 : this.dodge[k]; return (this.dodge[k] = v + ((hit ? 0.22 : 1) - v) * 0.15); };
     const rx = this.sys.game.device.input.touch ? 578 : 630;   // leave the corner to the touch menu button
-    const aTop = ease('top', under(rx - n * 18 - 8, 0, rx + 10, 40));
+    const aTop = ease('top', under(rx - Math.max(n * 18 + 8, 124), 0, rx + 10, sim.echoes.length ? 66 : 40));
     const aKeys = ease('keys', under(320 - this.keys.width / 2, 340, 320 + this.keys.width / 2, 352));
     const aName = ease('name', under(0, 0, 14 + this.roomName.width, 22));
     while (this.slots.length < n) this.slots.push(this.add.image(0, 0, 'atlas', 'echo_empty').setScale(2));
@@ -1540,10 +1540,41 @@ class UI extends Phaser.Scene {
     });
     const show = !w.cutscene && n > 0;
     this.timer.setVisible(show).setText(show ? (sim.t / 60).toFixed(1) + '초' : '').setAlpha(aTop).setX(rx);
+    this.drawTimeline(w, rx, aTop, show);
     if (this.keyRoom !== w.roomId) { this.keyRoom = w.roomId; this.keyLine = keyBarText(w, this.sys.game.device.input.touch); }
     this.keys.setVisible(!w.cutscene && G.settings.keys).setText(this.keyLine).setAlpha(aKeys);
     this.roomName.setVisible(!w.cutscene);
     if (!this.tweens.isTweening(this.roomName)) this.roomName.setAlpha(aName);
+  }
+
+  // a small timeline under the clock: when each echo acts (tick) or flashes (tall tick), where it stops (bar),
+  // and the current attempt's own actions (light ticks below). Makes the "all at the same moment" puzzles readable.
+  drawTimeline(w, rx, alpha, show) {
+    const g = this.tl || (this.tl = this.add.graphics());
+    g.clear();
+    const sim = w.sim;
+    if (!show || !sim.echoes.length) return;
+    const key = w.roomId + ':' + sim.echoes.map(e => e.id).join(',');
+    if (this.tlKey !== key) {
+      this.tlKey = key;
+      this.tlMarks = sim.echoes.map(e => { const r = e.rec, out = []; for (let t = 0; t < r.n; t++) if (r.fl[t] & 3) out.push([t, r.fl[t] & 3]); return { n: r.n, out }; });
+    }
+    const span = Math.max(600, sim.t + 60, ...this.tlMarks.map(m => m.n + 30));
+    const W = 120, x0 = rx - W, y = 46;
+    const X = t => Math.round(x0 + (t / span) * W);
+    const lanes = this.tlMarks.length, py = y + lanes * 4 + 1, bot = py + 4;
+    g.fillStyle(0x14101e, 0.62 * alpha).fillRect(x0 - 3, y - 4, W + 6, bot - y + 7);
+    for (let sec = 0; sec * 60 <= span; sec++) g.fillStyle(0x6f6776, (sec % 5 ? 0.6 : 1) * alpha).fillRect(X(sec * 60), bot, 1, sec % 5 ? 1 : 2);
+    this.tlMarks.forEach((m, k) => {
+      const ly = y + k * 4, broken = sim.echoes[k] && sim.echoes[k].broken;
+      g.fillStyle(ECHO_COL[k % 4], (broken ? 0.3 : 0.5) * alpha).fillRect(x0, ly + 1, X(m.n) - x0, 1);
+      g.fillStyle(ECHO_COL[k % 4], (broken ? 0.4 : 1) * alpha);
+      for (const [t, f] of m.out) { if (f & 2) g.fillRect(X(t) - 1, ly - 1, 3, 4); else g.fillRect(X(t) - 1, ly, 2, 3); }
+    });
+    const r = sim.run;
+    g.fillStyle(0xfdf3d0, 0.95 * alpha);
+    for (let t = 0; t < r.n; t++) if (r.fl[t] & 3) g.fillRect(X(t) - 1, py, 2, 3);
+    g.fillStyle(0xffffff, alpha).fillRect(X(sim.t), y - 4, 1, bot - y + 6);
   }
 
   toast(s) {
