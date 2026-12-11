@@ -1,0 +1,19 @@
+{
+ "id": "ceremony",
+ "title": "성검 수여식",
+ "loop": [
+  0.25,
+  106.916667
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -2.1,
+ "raw_peak": 10.05,
+ "raw_lufs": -4.7,
+ "duration": 107.546,
+ "bytes": 1721199,
+ "seam_maxdiff": 0.02881,
+ "seam_step": 0.0103,
+ "median_step": 0.01047,
+ "render_s": 55.2
+}

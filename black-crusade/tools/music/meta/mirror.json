@@ -1,0 +1,19 @@
+{
+ "id": "mirror",
+ "title": "경면회랑",
+ "loop": [
+  0.25,
+  96.25
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -2.5,
+ "raw_peak": 9.07,
+ "raw_lufs": -7.49,
+ "duration": 96.888,
+ "bytes": 1550672,
+ "seam_maxdiff": 0.01669,
+ "seam_step": 0.01514,
+ "median_step": 0.00606,
+ "render_s": 30.6
+}

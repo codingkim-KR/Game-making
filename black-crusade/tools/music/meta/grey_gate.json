@@ -1,0 +1,19 @@
+{
+ "id": "grey_gate",
+ "title": "회색문 공방전",
+ "loop": [
+  0.25,
+  85.964286
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -2.1,
+ "raw_peak": 8.37,
+ "raw_lufs": -6.6,
+ "duration": 86.596,
+ "bytes": 1385996,
+ "seam_maxdiff": 0.0164,
+ "seam_step": 0.01023,
+ "median_step": 0.00459,
+ "render_s": 37.7
+}

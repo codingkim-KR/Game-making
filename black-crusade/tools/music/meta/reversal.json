@@ -1,0 +1,19 @@
+{
+ "id": "reversal",
+ "title": "검은 성전",
+ "loop": [
+  0.25,
+  120.25
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -2.0,
+ "raw_peak": 13.64,
+ "raw_lufs": -4.46,
+ "duration": 120.895,
+ "bytes": 1934777,
+ "seam_maxdiff": 0.01599,
+ "seam_step": 0.01525,
+ "median_step": 0.00528,
+ "render_s": 71.0
+}

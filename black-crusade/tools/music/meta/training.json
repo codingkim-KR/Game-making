@@ -1,0 +1,19 @@
+{
+ "id": "training",
+ "title": "로웬의 가르침",
+ "loop": [
+  0.25,
+  96.25
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -2.0,
+ "raw_peak": 5.11,
+ "raw_lufs": -9.31,
+ "duration": 96.888,
+ "bytes": 1550672,
+ "seam_maxdiff": 0.01204,
+ "seam_step": 0.00864,
+ "median_step": 0.00701,
+ "render_s": 39.2
+}

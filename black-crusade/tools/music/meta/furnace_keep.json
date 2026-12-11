@@ -1,0 +1,19 @@
+{
+ "id": "furnace_keep",
+ "title": "홍로성",
+ "loop": [
+  0.25,
+  83.728254
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -2.6,
+ "raw_peak": 5.72,
+ "raw_lufs": -7.87,
+ "duration": 84.376,
+ "bytes": 1350470,
+ "seam_maxdiff": 0.03078,
+ "seam_step": 0.02867,
+ "median_step": 0.012,
+ "render_s": 51.0
+}
