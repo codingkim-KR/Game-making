@@ -3,8 +3,11 @@
 // reachability path (jumps, drops), picks a weapon at the rack, talks to NPCs that gate progress,
 // fights the bosses until their flags are set. Where the walker gets stuck it teleports one path node
 // ahead and counts an "assist" (a high count in one room means: check that room by hand).
-//   node tools/test/flow.js [--turbo 4] [--until room] [--shots dir]
+//   node tools/test/flow.js [--turbo 4] [--until room] [--shots dir] [--chapter N] [--from room] [--level N]
 //   needs the dev server on http://127.0.0.1:8765
+// --chapter N starts at chapter N with the state a finished chapter N-1 leaves (START below, or the
+// `start` export of tools/test/routes/cN.js: { room, entry, level, forms, skills, lineage, flags: [...] }).
+// The run ends when the game is back at the title (a chapter end), at --until room, or after 25 min.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const args = process.argv.slice(2);
@@ -13,6 +16,12 @@ const turbo = +(opt('turbo') || 4);
 const until = opt('until');
 const shots = opt('shots');
 if (shots) fs.mkdirSync(shots, { recursive: true });
+const chapterArg = opt('chapter');
+// flags a finished chapter 2 leaves (hints seen, first meetings, bosses down)
+const BASE_FLAGS = 'c1_open,hint_jump,hint_move,form_chosen,hint_form,seen_yard,hint_attack,hint_parry,spar_tries,spar_won,seen_royal,c1_call,c1_depart,ch1_title,hint_rest,seen_deserter,hint_dodge,hint_wall,hint_shield,hint_grade,hint_heal,seen_culvert,seen_gate,seen_morg,morg_down,hint_climb,seen_raul,raul_down,c1_return,c1_done,c2_cer_on,sword_granted,c2_hub,iris_met,c2_drill,c2_drill_done,c2_promise,forge_met,c2_depart,c2_done'.split(',');
+const START = {
+  3: { room: 'c3_pass', level: 9, forms: ['long', 'great'], lineage: 'breach', skills: ['breach', 'quake'], flags: BASE_FLAGS },
+};
 
 // what each room needs before its exit (in order). Step options: when: flag (only once it is set),
 // unless: flag (skipped once it is set). Steps: {act:'rack'} {talk: tag} {fight: tag, flag} {flag (walk on
@@ -34,6 +43,19 @@ const ROUTE = {
 };
 // choices in story menus, by panel title: the item whose label contains the text (default: the first item)
 const MENU = { '마레의 대장간': '나가기', '로웬의 수련': '수련한다', '출발할까?': '출발한다', '휴식처': '떠나기' };
+// chapters add their own steps in tools/test/routes/<chapter>.js: module.exports = { route: { room: [steps] }, menu: { title: pick } }
+// (a room listed in several files gets the steps in file order)
+{
+  const fs = require('fs'), path = require('path');
+  const dir = path.join(__dirname, 'routes');
+  if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.js')).sort()) {
+    const m = require(path.join(dir, f));
+    for (const [room, steps] of Object.entries(m.route || {})) ROUTE[room] = (ROUTE[room] || []).concat(steps);
+    Object.assign(MENU, m.menu || {});
+    const n = (f.match(/^c(\d+)/) || [])[1];
+    if (n && m.start) START[n] = Object.assign({ flags: BASE_FLAGS }, m.start);
+  }
+}
 
 const AUTOPILOT = function (ROUTE, MENU) {
   const BC = window.__BC, T = BC.T;
@@ -248,16 +270,39 @@ const AUTOPILOT = function (ROUTE, MENU) {
   await page.goto('http://127.0.0.1:8765/index.html?nosave');
   await page.waitForTimeout(2500);
   await page.mouse.click(480, 270);
-  await page.evaluate(t => { window.__BC.turbo = t; window.__BC.test.newGame(); }, turbo);
+  let st0 = chapterArg ? START[chapterArg] : null;
+  if (chapterArg && !st0) { console.log('no START preset for chapter', chapterArg); process.exit(1); }
+  if (opt('from')) st0 = Object.assign({}, st0 || { flags: BASE_FLAGS, level: 9, forms: ['long', 'great'] }, { room: opt('from') });
+  if (st0 && opt('level')) st0.level = +opt('level');
+  await page.evaluate(([t, st0]) => {
+    const BC = window.__BC; BC.turbo = t;
+    if (!st0) { BC.test.newGame(); return; }
+    const mk = BC.newState;
+    BC.newState = function () {
+      const s = mk(), pr = s.prog;
+      for (const f of st0.flags || []) s.flags[f] = s.flags[f] || true;
+      pr.level = st0.level || pr.level;
+      if (st0.forms) { pr.forms = st0.forms.slice(); pr.form = st0.forms[0]; }
+      if (pr.forms.length > 1 || st0.skills) { pr.abilities.swap = pr.forms.length > 1; pr.abilities.skills = true; }
+      if (st0.lineage) pr.lineage = st0.lineage;
+      for (const id of st0.skills || []) { if (BC.learnSkill) BC.learnSkill(pr, id); }
+      if (st0.skills) pr.skills = [st0.skills[0] || null, st0.skills[1] || null];
+      if (st0.coin != null) pr.coin = st0.coin;
+      if (st0.upgrade != null) pr.upgrade = st0.upgrade;
+      if (st0.chapter != null) s.chapter = st0.chapter;
+      return s;
+    };
+    try { BC.test.newGame(st0.room); } finally { BC.newState = mk; }
+  }, [turbo, st0]);
   await page.waitForTimeout(1500);
   await page.evaluate(`(${AUTOPILOT.toString()})(${JSON.stringify(ROUTE)}, ${JSON.stringify(MENU)})`);
   const t0 = Date.now();
   let lastLog = 0, lastRoom = null, roomT = Date.now();
-  while (Date.now() - t0 < 20 * 60 * 1000) {
+  while (Date.now() - t0 < 25 * 60 * 1000) {
     await page.waitForTimeout(1000);
-    const st = await page.evaluate(() => { const A = window.__auto; return A ? { log: A.log, done: A.done, err: A.err, room: A.room, assists: A.assists, title: window.__BC.test.scene().indexOf('Title') >= 0, c2: !!window.__BC.state.flags.c2_done } : null; });
+    const st = await page.evaluate(() => { const A = window.__auto; return A ? { log: A.log, done: A.done, err: A.err, room: A.room, assists: A.assists, title: window.__BC.test.scene().indexOf('Title') >= 0, chapter: window.__BC.state.chapter } : null; });
     if (!st) continue;
-    if (st.title && st.c2) { for (const l of st.log.slice(lastLog)) console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + 's ' + l); console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + 's chapter 2 done: back at the title (3장 준비 중)'); break; }
+    if (st.title && Date.now() - t0 > 15000) { for (const l of st.log.slice(lastLog)) console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + 's ' + l); console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + 's back at the title (chapter ' + st.chapter + ' end)'); break; }
     for (const l of st.log.slice(lastLog)) console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + 's ' + l);
     lastLog = st.log.length;
     if (st.room !== lastRoom) { lastRoom = st.room; roomT = Date.now(); if (shots) await page.screenshot({ path: `${shots}/${st.room}.png` }); }

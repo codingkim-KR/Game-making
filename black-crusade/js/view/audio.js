@@ -427,6 +427,13 @@
       case 'flag_plant': play(pick('flag_plant', 'land_heavy'), e, { vol: 0.8 }); break;
       case 'yield': play(pick('sword_drop', 'hit_armor'), e, { vol: 0.45, rate: 0.8 }); break;
       case 'phase': play(pick('phase_sting', 'tele_heavy'), e, { vol: 0.9, jitter: 0 }); if (A.cur) A.duck(0.3, 0.8); break;
+      case 'resonance': play(pick('sword_resonance', 'resonance_skill'), e, { vol: e.vol || 1, jitter: 0 }); if (A.cur) A.duck(0.4, 1.2); break;
+      case 'rooted': play(pick('net_throw', 'swing_light'), e, { vol: 0.7, rate: 0.85 }); break;
+      case 'root_tear': play('swing_light', e, { vol: 0.35, rate: 1.4 }); break;
+      case 'root_free': play(pick('net_throw', 'swing_light'), e, { vol: 0.4, rate: 1.3 }); break;
+      case 'shatter': play(pick('mirror_shatter', 'break_wall'), e, { vol: e.vol || 1 }); break;
+      case 'core_pulse': play(pick('core_pulse', 'dark_pulse'), e, { vol: e.vol || 1 }); break;
+      case 'collapse': play(pick('collapse_rumble', 'debris_fall'), e, { vol: e.vol || 1 }); break;
     }
   };
   function stepId(floor) {
