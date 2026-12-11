@@ -1,7 +1,8 @@
 /* Enemy definitions for chapter 3: 홍로성 (K-FOR, the Red Furnace Keep) and 흑맥광산 (K-MIN).
    Numbers follow MJ's design data (monsters.json / bosses.json): windup / active / recovery seconds ×60 are the
-   fallback timings `fb` (the sprite sheet's frame timing wins), damage is MJ's damage (def.atk = 1), hp / exp /
-   coins are scaled to the chapter-3 hero (about level 7: ATK 26-27, HP 138-140).
+   fallback timings `fb` (the sprite sheet's frame timing wins), damage is MJ's damage (def.atk = 1), hp /
+   coins are scaled to the chapter-3 hero; exp is tuned so the chapter's rooms (js/data/rooms/c3.js: 13 of these,
+   4 invader remnants and Hagen) take a level-9 arrival to about level 11.
    Grades: normal = white (every form parries), heavy = orange (only 대검 parries), unblockable = red (roll).
    Behaviour: js/sim/mobs_c3.js (normals), js/sim/boss_hagen.js (Hagen). */
 'use strict';
@@ -12,7 +13,7 @@
     // ================================================================ K-FOR, the Red Furnace Keep
     enforcer: {     // K-FOR-N01 임금문 집행검: cuts; after his first parried cut he steps back and warns again
       name: '임금문 집행검', sheet: 'mob_enforcer', cls: 'C3Enforcer', w: 14, h: 46, hp: 165, atk: 1, defense: 12, post: 45,
-      speed: 1.4, walk: 0.75, keep: 40, sight: 170, exp: 27, coin: 14, mat: 'armor', anims: {}, rest: 30, backV: 2.8,
+      speed: 1.4, walk: 0.75, keep: 40, sight: 170, exp: 22, coin: 14, mat: 'armor', anims: {}, rest: 30, backV: 2.8,
       attacks: [
         { id: 'slash', anim: 'slash', range: [0, 56], dmg: 25, lunge: [[0, 3.0]], fb: [36, 11, 42], w: 1.4 },
         { id: 'kick', anim: 'kick', range: [0, 40], dmg: 19, grade: 'unblockable', knock: 3.2, lunge: [[0, 2.6]], fb: [48, 11, 54], cd: 150, w: 0.7 },
@@ -20,7 +21,7 @@
     },
     slagshield: {   // K-FOR-N02 슬래그 방패꾼: hot shield (front x0.7 / x0.4, slow turn); two hammer blows -> cools it
       name: '슬래그 방패꾼', sheet: 'mob_slagshield', cls: 'C3Slagshield', w: 20, h: 60, hp: 205, atk: 1, defense: 14, post: 70, poise: 1, mass: 1.6,
-      speed: 0.85, walk: 0.45, keep: 36, turnDelay: 30, sight: 160, exp: 27, coin: 14, mat: 'armor', anims: {}, rest: 40,
+      speed: 0.85, walk: 0.45, keep: 36, turnDelay: 30, sight: 160, exp: 24, coin: 14, mat: 'armor', anims: {}, rest: 40,
       breakT: 120, coolT: 100,
       attacks: [
         { id: 'bash', anim: 'bash', range: [0, 52], dmg: 30, grade: 'heavy', knock: 3.8, lunge: [[0, 3.0]], fb: [60, 11, 72], heat: 0.2 },
@@ -30,7 +31,7 @@
     },
     chainhauler: {  // K-FOR-N03 사슬 운탄꾼: chest-high hook pulls 1 m; a missed hook sticks -> two steps -> low haul (jump)
       name: '사슬 운탄꾼', sheet: 'mob_chainhauler', cls: 'C3Chainhauler', w: 14, h: 50, hp: 175, atk: 1, defense: 10, post: 50,
-      speed: 1.0, walk: 0.6, keep: 96, backoff: true, sight: 210, exp: 27, coin: 14, mat: 'flesh', anims: {}, rest: 34,
+      speed: 1.0, walk: 0.6, keep: 96, backoff: true, sight: 210, exp: 22, coin: 14, mat: 'flesh', anims: {}, rest: 34,
       attacks: [
         { id: 'hook', anim: 'hook', kind: 'thrust', range: [0, 150], ry: 30, dmg: 24, knock: 1.2, fb: [54, 11, 42], rest: 20, next: e => e.hooked ? 'reel' : 'chase' },
         { id: 'haul', anim: 'haul', range: [0, 0], ry: 60, dmg: 26, grade: 'heavy', knock: 3.2, launch: -3, fb: [66, 11, 78], cond: () => false, rest: 30 },
@@ -38,7 +39,7 @@
     },
     ventbow: {      // K-FOR-N04 배기 석궁수: aims only with no steam column between and on screen; full reload (blind)
       name: '배기 석궁수', sheet: 'mob_ventbow', cls: 'C3Ventbow', w: 14, h: 46, hp: 145, atk: 1, defense: 8, post: 35,
-      speed: 0.9, walk: 0.6, keep: 150, backoff: true, leash: 140, sight: 240, sightY: 150, exp: 27, coin: 14, mat: 'flesh', role: 'ranged',
+      speed: 0.9, walk: 0.6, keep: 150, backoff: true, leash: 140, sight: 240, sightY: 150, exp: 20, coin: 14, mat: 'flesh', role: 'ranged',
       anims: {}, rest: 20, reloadT: 84,
       attacks: [
         { id: 'shot', anim: 'aim', range: [48, 190], ry: 150, onScreen: true, dmg: 28, fb: [69, 11, 42], cond: e => !e.steamBetween(),
@@ -48,7 +49,7 @@
     },
     ashwing: {      // K-FOR-N06 굴뚝 재날개 (flying): chest-high swoop on a locked line, ash column under itself
       name: '굴뚝 재날개', sheet: 'mob_ashwing', cls: 'C3Flyer', w: 18, h: 22, hp: 125, atk: 1, defense: 4, post: 32, mass: 0.6, fly: true,
-      speed: 1.4, sight: 210, sightY: 150, exp: 27, coin: 14, mat: 'flesh', anims: {}, rest: 46, grace: 60,
+      speed: 1.4, sight: 210, sightY: 150, exp: 20, coin: 14, mat: 'flesh', anims: {}, rest: 46, grace: 60,
       hurt: [-13, -28, 24, 26], hoverX: 66, hoverY: 24, restT: 50, downT: 90,
       attacks: [
         { id: 'swoop', anim: 'swoop', range: [30, 150], ry: 90, dmg: 25, ownBox: true, box: [-12, -24, 30, 26], activeWhileFast: 2.0, turn: false,
@@ -61,7 +62,7 @@
     // ================================================================ K-MIN, the Blackvein Mine
     ironboar: {     // K-MIN-N03 철분 굴돼지: snout charge, stuck 1.4 s after it (flank open); burrow -> marked eruption
       name: '철분 굴돼지', sheet: 'mob_ironboar', cls: 'C3Boar', w: 48, h: 40, hp: 220, atk: 1, defense: 16, post: 60, poise: 1, mass: 2.2,
-      speed: 1.1, walk: 0.8, keep: 84, backoff: true, turnDelay: 36, sight: 200, exp: 27, coin: 14, mat: 'armor', voice: 'growl', anims: {}, rest: 40,
+      speed: 1.1, walk: 0.8, keep: 84, backoff: true, turnDelay: 36, sight: 200, exp: 24, coin: 14, mat: 'armor', voice: 'growl', anims: {}, rest: 40,
       digV: 1.7, travelT: 80,
       attacks: [
         { id: 'charge', anim: 'charge', range: [40, 140], dmg: 30, grade: 'heavy', knock: 4, ownBox: true, box: [4, -36, 42, 36],
@@ -75,7 +76,7 @@
     // ================================================================ boss
     hagen: {        // K-FOR-B01 하겐 — 홍로성 권양주 (see BC.Hagen in js/sim/boss_hagen.js)
       name: '하겐 · 홍로성 권양주', short: '하겐', sheet: 'boss_hagen', cls: 'Hagen', w: 36, h: 80, hp: 2400, atk: 1, defense: 12, post: 220, poise: 2, mass: 6,
-      speed: 0.7, walk: 0.67, sight: 900, sightY: 300, boss: true, big: true, exp: 324, coin: 210, mat: 'armor', corpse: 1e9, grace: 20, rest: 40,
+      speed: 0.7, walk: 0.67, sight: 900, sightY: 300, boss: true, big: true, exp: 200, coin: 210, mat: 'armor', corpse: 1e9, grace: 20, rest: 40,
       deathAnim: 'defeat', breakT: 78, parryStagger: true, parryT: 36, anims: {},
       dmgSteam: 36, stripT: 540, stripDef: -32, zoneFrac: 0.42, lockT: 26, comboStop: 30,
       attacks: [

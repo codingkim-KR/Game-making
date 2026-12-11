@@ -1,8 +1,8 @@
-/* Chapter 3 arenas (K-FOR / K-MIN). The chapter's story rooms (c3_pass ... c3_freed) link to these.
-   c3_hagen      K-FOR-B01 하겐 권양 제어대: a 40-tile control deck (MJ: continuous floor, two fixed safety
-                 valves). The trigger runs BC.C3.hagenTrigger (story c3_hagen_intro / c3_hagen_retry when the
-                 story defines them, else the fight starts at once). Door 1 (left) is the way in, door 2 (right)
-                 the way on; both unlinked here: the chapter's rooms set doors.
+/* Chapter 3 arena test rooms (K-FOR / K-MIN). The chapter's real boss room is c3_hagen in rooms/c3.js.
+   arena_c3_hagen K-FOR-B01 하겐 권양 제어대: a 40-tile control deck (MJ: continuous floor, two fixed safety
+                 valves), the bossbot / test room (BC.TEST_BOSSES.hagen). The trigger runs BC.C3.hagenTrigger
+                 (story c3_hagen_intro / c3_hagen_retry when the story defines them, else the fight starts at
+                 once). No exits.
    c3_forge_test K-FOR normals one by one (enforcer, slag shield, chain hauler, vent crossbow, ash moth with an
                  up-draft and a steam vent), c3_mine_test K-MIN: two iron boars. Test / showcase rooms, no exits. */
 'use strict';
@@ -12,7 +12,7 @@
   const C3 = () => BC.C3;
 
   // ================================================================ 권양 제어대 — Hagen
-  BC.ROOMS.c3_hagen = {
+  BC.ROOMS.arena_c3_hagen = {
     region: 'K-FOR', music: 'furnace_keep', amb: 'fire', ambVol: 0.6, area: '홍로성 · 권양 제어대', name: '권양 제어대', floor: 'metal',
     arena: { x0: 4, x1: 44 },
     map: [
@@ -28,14 +28,14 @@
       '#..............................................#',
       '#..............................................#',
       '...............................................#',
-      '1.............................................2',
-      '..a..v...t...........................H....v....',
+      '1..............................................2',
+      '..a..v...t...........................H....v.....',
       '################################################',
       '################################################',
       '################################################',
     ],
     legend: {
-      a: { t: 'rest', id: 'c3_hagen_rest' },
+      a: { t: 'rest', id: 'arena_c3_hagen_rest' },
       v: { t: 'c3valve' },
       H: { t: 'enemy', k: 'hagen', tag: 'hagen', flag: 'hagen_down', face: -1 },
       t: { t: 'trigger', h: 6, run: w => C3().hagenTrigger(w) },
@@ -70,7 +70,7 @@
       '#........................................................................................................#',
       '#........................................................................................................#',
       '#........................................................................................................#',
-      '#.P.......E..........#...........S............#..........C...........#.........s..V.........#..W.....A..#',
+      '#.P.......E..........#...........S............#..........C...........#.........s..V.........#..W.....A...#',
       '##########################################################################################################',
       '##########################################################################################################',
     ],

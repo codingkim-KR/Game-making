@@ -128,7 +128,7 @@ const AUTOPILOT = function (ROUTE, MENU) {
     const dx = nx - p.b.x;
     hold('r', dx > 3); hold('l', dx < -3);
     hold('d', false);
-    if (ny < p.b.y - 6 && p.b.ground) press('jump');
+    if (ny < p.b.y - 6 && p.b.ground) { if (A.pressT.jump > 0 && A.frame % 4 === 0) { inp.set('jump', false); A.pressT.jump = 0; } else press('jump'); }   // a press the knight missed (busy) is let go, so the next one is new
     if ((p.b.wallR && dx > 0) || (p.b.wallL && dx < 0)) { if (p.b.ground) press('jump'); }
     if (ny > p.b.y + 8 && Math.abs(dx) < 8 && p.b.ground && p.b.onPlat) { hold('d', true); press('jump'); }
     hold('jump', !p.b.ground && p.b.vy < 0);
@@ -176,7 +176,7 @@ const AUTOPILOT = function (ROUTE, MENU) {
         if (s.block) return;
       } else A.lastStory = null;
       // anything hostile within reach: fight it first (god mode; this is a flow test, not a balance test)
-      const foe = w.ents.find(e => e.enemy && !e.dead && e.state !== 'dead' && e.state !== 'dormant' && e.state !== 'lurk' && !e.boss &&
+      const foe = w.ents.find(e => e.enemy && !e.dead && e.state !== 'dead' && e.state !== 'dormant' && e.state !== 'lurk' && e.state !== 'fold' && !e.boss &&
         Math.abs(e.b.x - p.b.x) < 70 && Math.abs(e.b.y - p.b.y) < 40 && e.hurtbox && e.hurtbox());
       if (foe) {
         const dx = foe.b.x - p.b.x;
@@ -214,6 +214,31 @@ const AUTOPILOT = function (ROUTE, MENU) {
         return;
       }
       if (st) {
+        if (st.strike) {   // {strike: tag, flag}: a bell (any struck mechanism): stand beside it, face it, swing until the flag is set
+          if (w.game.flags[st.flag]) { log('rang ' + st.strike); A.step++; A.path = null; return; }
+          const e = w.findTag(st.strike);
+          if (!e) { log('missing ' + st.strike); A.step++; return; }
+          const tx = Math.floor(e.b.x / T) + (st.side || -1);
+          let ty = Math.floor(e.b.y / T);
+          while (ty < w.room.h && !w.room.solid(tx, ty) && w.room.get(tx, ty) !== BC.TILE.PLAT) ty++;
+          if (walkTo(w, p, tx, ty) || (Math.abs(e.b.x - p.b.x) < 24 && Math.abs(e.b.y - p.b.y) < 40)) {
+            hold('l', false); hold('r', false);
+            const d = Math.sign(e.b.x - p.b.x) || 1;
+            if (d !== p.face) hold(d > 0 ? 'r' : 'l', true); else if (A.frame % 8 === 0) press('atk');
+          }
+          return;
+        }
+        if (st.ride) {   // {ride: tag}: a 'ride' lift (mechanisms.js): step on at its start, stand still until its far end
+          const L = w.findTag(st.ride);
+          if (!L || !L.m) { log('missing lift ' + st.ride); A.step++; return; }
+          const on = p.b.mover === L.m, N = L.pts.length - 1, lx = (L.m.x0 + L.m.x1) / 2;
+          if (on && L.s === N && !L.moving) { log('rode ' + st.ride); A.step++; A.path = null; return; }
+          if (on) { releaseAll(); A.stuck = 0; A.bestProg = null; return; }
+          if (L.s === 0 && p.b.ground && Math.abs(p.b.y - L.m.top) < 4 && Math.abs(lx - p.b.x) < 48) { hold('r', lx > p.b.x + 4); hold('l', lx < p.b.x - 4); return; }
+          if (L.s !== 0) { releaseAll(); return; }   // away or coming back: wait for it
+          walkTo(w, p, Math.floor(lx / T), Math.round(L.m.top / T));
+          return;
+        }
         if (st.act || st.talk) {
           const e = st.act === 'rack' ? w.ents.find(e => e.rack && e.form === st.form) : w.findTag(st.talk);
           if (!e) { log('missing ' + (st.act || st.talk)); A.step++; return; }

@@ -406,6 +406,9 @@
       this.shake(e.big ? 4 : 2, e.big ? 14 : 8);
       for (let i = 0; i < n; i++) this.addFx({ kind: 'chunk', x: e.x + (Math.random() - 0.5) * (e.big ? 30 : 12), y: e.y + (Math.random() - 0.5) * 12, vx: (Math.random() - 0.5) * (e.erupt ? 1.5 : 3), vy: -Math.random() * (e.erupt ? 5 : 3) - (e.erupt ? 1.5 : 0), life: 40 });
       if (e.erupt) this.dust(e.x, e.y + 6, 4);
+      // a broken wall tile (world.js: tx, ty) leaves the baked terrain at once, not only on the next visit
+      const tex = e.tx != null && this.world.room && this.textures.get('terrain_' + this.world.room.id);
+      if (tex && tex.context) { tex.context.clearRect(e.tx * T, e.ty * T, T, T); tex.refresh(); }
     }
     ev_erupt(e) { this.shake(4, 20); this.cameras.main.flash(120, 90, 40, 20, true); }
     ev_crash(e) { this.shake(5, 18); this.dust(e.x, e.y + 40, 12); this.addFx({ kind: 'flash', x: e.x, y: e.y, life: 8, r: 22 }); }
@@ -555,13 +558,13 @@
             g.lineStyle(3, OUT, 1); g.lineBetween(x, y - 4, hx, hy);
             g.lineStyle(1, IRON_L, 1); g.lineBetween(x, y - 4, hx, hy);
             g.fillStyle(OUT, 1); g.fillCircle(hx, hy, 3);
-            g.fillStyle(e.on ? BRASS_L : 0xb83a2f, 1); g.fillCircle(hx, hy, 2);
+            g.fillStyle(e.on ? BRASS_L : IRON_L, 1); g.fillCircle(hx, hy, 2);
           } else {
             const r = 7, cy = y - 10, spin = (e.on ? 1 : -1) * Math.min(t, 24) * 0.12;
             g.fillStyle(OUT, 1); g.fillRect(x - 2, cy, 4, y - cy);
             g.fillStyle(IRON, 1); g.fillRect(x - 1, cy, 2, y - cy);
             g.lineStyle(3, OUT, 1); g.strokeCircle(x, cy, r);
-            g.lineStyle(1, e.kind === 'valve' ? 0xb83a2f : BRASS, 1); g.strokeCircle(x, cy, r);
+            g.lineStyle(1, e.kind === 'valve' ? 0x5f9a86 : BRASS, 1); g.strokeCircle(x, cy, r);
             for (let i = 0; i < 4; i++) { const a = spin + i * Math.PI / 2; g.lineStyle(1, IRON_L, 1); g.lineBetween(x, cy, x + Math.cos(a) * r, cy + Math.sin(a) * r); }
             g.fillStyle(e.on ? BRASS_L : IRON_L, 1); g.fillRect(x - 1, cy - 1, 2, 2);
           }

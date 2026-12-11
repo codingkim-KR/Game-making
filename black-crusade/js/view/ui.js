@@ -434,7 +434,8 @@
       if (typeof st === 'function') { st(w, this); if (this.story === s) this.nextStep(); return; }
       if (st.flag) for (const k of [].concat(st.flag)) w.game.flags[k] = true;
       if (st.unflag) for (const k of [].concat(st.unflag)) delete w.game.flags[k];
-      if (st.music !== undefined) { if (st.music === 'room') w.clearMusic(st.fade); else w.setMusic(st.music, st.fade); }
+      // a numeric fade is the music fade; 'out' / 'in' is the camera fade (mfade = music fade next to a camera fade)
+      if (st.music !== undefined) { const mf = typeof st.fade === 'number' ? st.fade : st.mfade; if (st.music === 'room') w.clearMusic(mf); else w.setMusic(st.music, mf); }
       if (st.sfx) { const o = typeof st.sfx === 'string' ? { id: st.sfx } : st.sfx; BC.audio.sfx(o.id, { vol: o.vol, jitter: 0, force: true }); }
       if (st.face) {
         const e = this.who(st.face);
@@ -465,7 +466,7 @@
           gs.camTarget = { x: e ? e.b.x : st.cam, y: st.y != null ? st.y : (e ? e.b.y : null), k: st.k || 0.06 };
         }
       }
-      if (st.fade) {
+      if (st.fade === 'out' || st.fade === 'in') {
         const cam = gs.cameras.main, t = st.t || 600;
         s.fading = true;
         if (st.fade === 'out') cam.fadeOut(t, 0, 0, 0); else cam.fadeIn(t, 0, 0, 0);

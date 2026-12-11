@@ -520,6 +520,6 @@
   });
 
   BC.TEST_BOSSES = Object.assign(BC.TEST_BOSSES || {}, {
-    hagen: { room: 'c3_hagen', start: w => C3.startHagen(w), boss: w => w.findTag('hagen'), won: w => !!w.game.flags.hagen_down },
+    hagen: { room: 'arena_c3_hagen', start: w => C3.startHagen(w), boss: w => w.findTag('hagen'), won: w => !!w.game.flags.hagen_down },
   });
 })(typeof window !== 'undefined' ? window : globalThis);
