@@ -1,0 +1,19 @@
+{
+ "id": "boss_hagen",
+ "title": "권양주 하겐",
+ "loop": [
+  0.25,
+  82.75
+ ],
+ "gain": 0.989,
+ "lufs": -15.9,
+ "true_peak": -2.1,
+ "raw_peak": 10.15,
+ "raw_lufs": -4.92,
+ "duration": 83.383,
+ "bytes": 1334587,
+ "seam_maxdiff": 0.12483,
+ "seam_step": 0.04675,
+ "median_step": 0.00963,
+ "render_s": 60.1
+}

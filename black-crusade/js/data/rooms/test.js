@@ -56,4 +56,52 @@
     { wait: 900 },
     { cam: null, letterbox: false, hud: true },
   ];
+
+  // mechanisms test room (js/sim/mechanisms.js): lever → shutter, valve → steam vent, a looping lift over
+  // spikes, an up-draft to a plank loft, a ride lift (basket) up to a ledge with a great bell (rings → the
+  // second shutter, stuns the deserter and the shield) and a doorway back to the test room
+  BC.ROOMS.test_mech = {
+    region: 'K-FOR', music: 'grey_gate', area: '시험장 · 장치', name: '장치 시험장', floor: 'metal', far: false, mid: false,
+    backWall: { tint: 0x5a4a48 },
+    map: [
+      '################################################################',
+      '#.........#..................................................#.#',
+      '#.........#..................................................#.#',
+      '#.........#..................................................#.#',
+      '#.........#..................................................#.#',
+      '#.........#............................o.....................#.#',
+      '#.........#........................=======........e.b........#.#',
+      '#.........#.....................................########.....#.#',
+      '#.........#.....................................########.....#.#',
+      '#.........#.....................................########.....#.#',
+      '#.........#.....................................########.....#.#',
+      '#......................M........................########.......#',
+      '#....................==..........==.............########........',
+      '#...............................................########........',
+      '#..P..v...G..V...S...d..^^^^^^^^^.....w.......L.########..s..H.1',
+      '################################################################',
+      '################################################################',
+      '################################################################',
+    ],
+    legend: {
+      v: { t: 'lever', flag: 'tm_gate' },
+      G: { t: 'shutter', h: 4, open: 'tm_gate' },
+      V: { t: 'valve', flag: 'tm_steam_off' },
+      S: { t: 'steam', w: 2, h: 5, flag: 'tm_steam_off', hurtsEnemies: true },
+      d: { t: 'portal', to: 'test', door: '1', verb: '나가기' },
+      M: { t: 'lift', w: 2, path: [[9, 0]], speed: 0.8, wait: 40, chain: false },
+      w: { t: 'wind', w: 2, h: 11, dir: 'up' },
+      o: { t: 'pickup', item: 'coin', amount: 5, id: 'tm_coin' },
+      L: { t: 'lift', w: 3, path: [[0, -7]], mode: 'ride', kind: 'basket', ret: 200 },
+      e: { t: 'enemy', k: 'deserter' },
+      b: { t: 'bell', flag: 'tm_bell', big: true, stun: 160 },
+      s: { t: 'enemy', k: 'shield' },
+      H: { t: 'shutter', h: 4, open: 'tm_bell' },
+    },
+    doors: { 1: ['test', '1'] },
+    props: [
+      { k: 'giant_bellows', x: 30, y: 4 }, { k: 'valve_wheels', x: 14, y: 10 }, { k: 'pipe_elbow', x: 18, y: 9 },
+      { k: 'lantern', x: 5, y: 9 }, { k: 'lantern', x: 44, y: 9 }, { k: 'tool_crate', x: 58, y: 14 },
+    ],
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

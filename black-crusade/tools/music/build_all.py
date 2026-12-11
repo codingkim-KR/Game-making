@@ -20,7 +20,9 @@ ORDER = ['title', 'dawn_city', 'training', 'grey_gate', 'boss_beast', 'grief', '
          # second batch (score_<id>.py; extra instruments in orch_ext.py, new motifs appended to motifs.py)
          'smuggler_road', 'salt_wind', 'ash_fortress', 'azel', 'return_triumph', 'betrayal', 'boss_demon_erne',
          'boss_rowen', 'chase', 'ruins', 'dawn_city_30', 'market_city', 'archive', 'boss_king', 'boss_azel',
-         'ending_keep', 'ending_destroy']
+         'ending_keep', 'ending_destroy',
+         # third batch (new instruments appended to orch_ext.py)
+         'boss_hagen', 'boss_warden', 'boss_garrick', 'blackvein_mine', 'salt_lake', 'lockdown', 'evacuation', 'credits']
 OUT = os.path.join(ROOT, 'assets', 'music')
 META = os.path.join(HERE, 'meta')
 JS = os.path.join(ROOT, 'js', 'data', 'music.js')

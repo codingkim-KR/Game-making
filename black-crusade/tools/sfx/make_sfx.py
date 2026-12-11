@@ -1174,6 +1174,457 @@ for _tgt, _ids in {   # second batch
     -30: ['text_blip'],
 }.items():
     GROUP.setdefault(_tgt, []).extend(_ids)
+# ====================================================================== third batch of effects (appended; nothing above changed)
+# player skills (돌파 베기 / 지축 가르기 / 승천 베기 / 낙성 찌르기 / 응수 자세 / 거울 검기) and the form swap; the forge
+# (steam, valve, cage lift, gate); the monastery's great bell; the smugglers' net and chain; mirror / core / holy swords;
+# the mourning crowd and the capital coming down.
+import orch_ext as OE
+
+
+def _verb(x, kind='room', mix=0.25, tail=None, fo=0.3):
+    """verb() after a short fade-out of the dry signal, so nothing is cut off at the end of its buffer"""
+    k = min(len(x), int(SR * fo))
+    if k > 1:
+        x = x.copy()
+        x[-k:] *= 0.5 + 0.5 * np.cos(np.linspace(0, np.pi, k))
+    return verb(x, kind, mix, tail)
+
+
+def _rumble(dur, lo=25, hi=150, dec=0.8, surge=1.5):
+    """a low rumble that starts at once and dies away (floor shaking)"""
+    n, t = T(dur)
+    x = bp(nz(n), lo, hi) * (0.6 + 0.4 * np.clip(smooth_noise(n, surge), -1, 1.5))
+    x += bp(nz(n), 150, 700) * 0.2 * np.clip(smooth_noise(n, 5), 0, 2)
+    return x * np.exp(-t / dec) * np.minimum(1, t / 0.02)
+
+
+def skill_breach(v):
+    """돌파 베기: a crouch (cloth, a low gathering), the charge (a heavy rushing whoosh with a blade edge on top) and the
+    shoulder-cut landing (thud, a struck shield, grit)"""
+    n, t = T(1.3)
+    x = np.zeros(n)
+    m = int(SR * 0.16)
+    mixat(x, bp(nz(m), 300, 1800) * np.hanning(m) * 0.25, 0.0)                                         # crouch: cloth
+    m, tt = T(0.22)
+    mixat(x, lp(nz(m), 200) * (tt / 0.22) ** 2 * 0.5, 0.0)                                              # gathering
+    mixat(x, whoosh(0.42, 160, 900, 220, q=0.6, peak=0.62, body=1.2, flutter=0.25), 0.1)                 # the rush
+    mixat(x, whoosh(0.3, 900, 4200, 1500, q=1.2, peak=0.7, body=0.0, vel=0.35), 0.18)                    # the edge
+    hit = 0.36
+    mixat(x, thud(150, 48, 0.09, 0.6, 1.0, 500), hit)
+    mixat(x, boom(0.6, 95, 35, 0.9), hit)
+    mixat(x, metal(520, 0.8, 0.7, decay=0.12, ratios=(1, 1.52, 2.43, 3.17, 4.4), amps=[1, 0.6, 0.4, 0.3, 0.15], strike=0.8),
+          hit + 0.004)                                                                                   # a shield struck
+    m = int(SR * 0.08)
+    mixat(x, bp(nz(m), 800, 5000) * np.exp(-np.arange(m) / (SR * 0.012)) * 0.8, hit)
+    mixat(x, grains(0.5, 30, 300, 3500, (0.002, 0.01), decay=0.15, vel=0.35), hit + 0.01)
+    return _verb(np.tanh(x * 1.3), 'stone', 0.2, 0.5)
+
+
+def skill_quake(v):
+    """지축 가르기: the blade driven into the floor - a split-second lift, the slam (boom, crack, iron in stone) and the
+    floor rumbling away on both sides as the two shock waves run"""
+    n, t = T(2.6)
+    x = np.zeros(n)
+    mixat(x, whoosh(0.2, 300, 1600, 300, q=0.7, peak=0.85, body=0.5, vel=0.5), 0.0)
+    hit = 0.17
+    mixat(x, boom(1.0, 120, 28, 2.4) * 1.4, hit)
+    mixat(x, thud(200, 60, 0.05, 0.5, 1.0, 900), hit)
+    mixat(x, metal(330, 0.8, 1.2, decay=0.35, ratios=(1, 1.47, 2.09, 2.76, 3.9), amps=[1, 0.7, 0.45, 0.3, 0.2], strike=0.9), hit)
+    mixat(x, lp(click(0.006, 300, 6000, 1.5), 5000), hit)
+    for side in range(2):                     # the two waves: cracks running away, fainter as they go
+        at, k = hit + 0.03, 0
+        while at < hit + 1.0:
+            g = math.exp(-k / 9)
+            mixat(x, lp(click(U(0.002, 0.006), 300, 4000, U(0.3, 0.8) * g), 3500), at + side * 0.013)
+            mixat(x, thud(U(90, 150), 50, 0.03, 0.15, U(0.2, 0.4) * g, 400), at)
+            at += U(0.04, 0.09)
+            k += 1
+    mixat(x, _rumble(2.2, 25, 140, 0.8) * 0.9, hit + 0.03)
+    mixat(x, grains(1.6, 140, 250, 3000, (0.003, 0.02), decay=0.5, vel=0.55), hit + 0.02)
+    return _verb(np.tanh(x * 1.2), 'stone', 0.22, 0.8)
+
+
+def skill_rise(v):
+    """승천 베기: a rising blade - the swish climbs, a thin steel edge sings upward, air rushing under it"""
+    d = 0.5
+    n, t = T(d + 0.4)
+    x = np.zeros(n)
+    mixat(x, whoosh(d, 250, 3800, 2600, q=0.9, peak=0.75, body=0.5, flutter=0.15), 0.0)
+    m, tt = T(d)
+    f = 900 * (2600 / 900) ** (tt / d)
+    ring = np.sin(2 * np.pi * np.cumsum(f) / SR) + 0.4 * np.sin(2 * np.pi * np.cumsum(f * 2.76) / SR)
+    mixat(x, ring * (tt / d) ** 1.5 * np.exp(-np.maximum(0, tt - d * 0.8) / 0.05) * 0.12, 0.0)
+    mixat(x, metal(3400, 0.25, 0.5, decay=0.12, strike=0.0), d * 0.78)
+    return _verb(x, 'hall', 0.2, 0.4)
+
+
+def skill_dive(v):
+    """낙성 찌르기: the knight drops point-first - a falling whistle of the blade cutting the air, then the impact (thud,
+    boom, a bright tick of the point in stone, grit)"""
+    n, t = T(1.4)
+    x = np.zeros(n)
+    d = 0.32
+    mixat(x, whoosh(d, 3000, 900, 300, q=0.9, peak=0.9, body=0.7, flutter=0.1), 0.0)
+    m, tt = T(d)
+    f = 2400 * (1100 / 2400) ** (tt / d)
+    mixat(x, np.sin(2 * np.pi * np.cumsum(f) / SR) * (tt / d) ** 2 * 0.07, 0.0)
+    hit = d
+    mixat(x, thud(170, 45, 0.1, 0.8, 1.0, 600), hit)
+    mixat(x, boom(0.8, 100, 30, 1.1), hit)
+    mixat(x, metal(2800, 0.5, 0.4, decay=0.06, ratios=(1, 1.47, 2.3, 3.2), amps=[1, 0.5, 0.35, 0.2], strike=0.8), hit)
+    m = int(SR * 0.06)
+    mixat(x, bp(nz(m), 600, 4500) * np.exp(-np.arange(m) / (SR * 0.01)) * 0.7, hit)
+    mixat(x, grains(0.7, 60, 250, 3000, (0.002, 0.012), decay=0.25, vel=0.45), hit + 0.01)
+    return _verb(np.tanh(x * 1.2), 'stone', 0.2, 0.5)
+
+
+def skill_stance(v):
+    """응수 자세: the blade settles into guard - a short steel slide, then a bright held ring (A6 and a twin a few cents
+    sharp, beating slowly, with a glassy halo) that hangs while the stance is held"""
+    n, t = T(2.2)
+    x = np.zeros(n)
+    m, tt = T(0.14)
+    mixat(x, bp(nz(m), 2500, 9000) * np.sin(np.pi * tt / 0.14) ** 2 * 0.25, 0.0)
+    rat, am = (1, 2.32, 4.25, 1.47), [1, 0.35, 0.15, 0.2]
+    mixat(x, metal(1760.0, 0.6, 2.0, decay=1.3, ratios=rat, amps=am, strike=0.15, spread=0.001), 0.09)
+    mixat(x, metal(1764.0, 0.45, 2.0, decay=1.1, ratios=rat, amps=am, strike=0.15, spread=0.001), 0.09)
+    mixat(x, glassbell(hz(93), 0.25, 1.9, dec=1.1), 0.1)
+    mixat(x, glassbell(hz(100), 0.08, 1.5, dec=0.8), 0.11)
+    return _verb(x, 'hall', 0.25, 0.6)
+
+
+def skill_mirror(v):
+    """거울 검기: a crystal 'ting' as the guard turns the blow, then the sword-beam - a bright chorused shimmer that flies
+    off (falling a little in pitch as it goes), sparkling grains in its wake"""
+    n, t = T(1.6)
+    x = np.zeros(n)
+    mixat(x, glassbell(hz(98), 0.5, 1.2, dec=0.6), 0.0)
+    mixat(x, glassbell(hz(105), 0.3, 1.0, dec=0.4), 0.005)
+    mixat(x, metal(4200, 0.3, 0.6, decay=0.15, strike=0.3), 0.0)
+    b0 = 0.2
+    m, tt = T(0.9)
+    beam = np.zeros(m)
+    for k, cents in enumerate((-7, 0, 6, 12.5)):
+        f = 1480 * 2 ** (cents / 1200) * (1 - 0.12 * tt / 0.9) * (1 + 0.004 * np.sin(2 * np.pi * 9 * tt + k))
+        beam += np.sin(2 * np.pi * np.cumsum(f) / SR) + 0.35 * np.sin(2 * np.pi * np.cumsum(2 * f) / SR + k)
+    env_ = np.minimum(1, tt / 0.03) * np.exp(-tt / 0.3)
+    beam = beam * env_ * 0.12 + tv_filter(nz(m), 6000 * (1 - 0.5 * tt / 0.9), q=1.5, kind='bp', block=64) * env_ * 0.35
+    mixat(x, beam, b0)
+    mixat(x, whoosh(0.5, 2000, 6000, 1500, q=1.0, peak=0.2, body=0.0, vel=0.4), b0 - 0.02)
+    mixat(x, grains(0.8, 60, 4000, 11000, (0.0008, 0.003), decay=0.3, vel=0.25), b0 + 0.05)
+    return _verb(x, 'glass', 0.3, 0.8)
+
+
+def form_swap(v):
+    """the sword changes its form: a quick steel flourish - a slide up, two tings a fourth apart, a settling click"""
+    n, t = T(0.8)
+    x = np.zeros(n)
+    m, tt = T(0.12)
+    mixat(x, tv_filter(nz(m), 1500 + 6000 * tt / 0.12, q=2.0, kind='bp', block=32) * np.sin(np.pi * tt / 0.12) * 0.4, 0.0)
+    rat, am = (1, 2.32, 4.25, 1.47), [1, 0.35, 0.15, 0.25]
+    mixat(x, metal(2350, 0.55, 0.6, decay=0.16, ratios=rat, amps=am, strike=0.4), 0.06)
+    mixat(x, metal(3135, 0.45, 0.6, decay=0.2, ratios=rat, amps=am, strike=0.4), 0.13)
+    mixat(x, click(0.003, 1500, 6000, 0.6), 0.2)
+    mixat(x, thud(300, 150, 0.02, 0.1, 0.25, 1500), 0.2)
+    return _verb(x, 'room', 0.2, 0.3)
+
+
+def steam_burst(v):
+    """a valve blows: a hard chuff, then a roaring hiss that sinks and thins out (the first one whistles a little)"""
+    d = [1.1, 0.8][v]
+    x = OE.steam(d, 0.9, bright=1.1, whistle=0.15 if v == 0 else 0.0)
+    n = len(x)
+    t = np.arange(n) / SR
+    x = lp(x, 10000) + lp(nz(n), 220) * np.exp(-t / 0.05) * 0.25
+    return _verb(x, 'stone', 0.15, 0.4)
+
+
+def valve_turn(v):
+    """a big iron valve wheel wrenched round: a stick-slip squeal, ratchet clicks, a clunk as it seats, a breath of steam"""
+    n, t = T(1.2)
+    x = np.zeros(n)
+    m, tt = T(0.6)
+    f = 620 * (1 + 0.15 * tt / 0.6) * (1 + 0.03 * np.clip(smooth_noise(m, 25), -1.5, 1.5))
+    stick = lp(0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 17 * tt + 2 * smooth_noise(m, 6))), 200)
+    sq = sum(a * np.sin(2 * np.pi * np.cumsum(f * k) / SR) for k, a in ((1, 1.0), (2, 0.5), (3.1, 0.25)))
+    mixat(x, bp(sq * stick * np.sin(np.pi * tt / 0.6) ** 0.5 * 0.18, 400, 4000), 0.05)
+    for i in range(6):
+        mixat(x, metal(U(1500, 2100), U(0.3, 0.5), 0.12, decay=0.02, strike=0.6), 0.06 + i * 0.1 + U(-0.01, 0.01))
+    mixat(x, thud(180, 90, 0.05, 0.4, 0.8, 700), 0.68)
+    mixat(x, metal(480, 0.6, 0.5, decay=0.15, ratios=(1, 1.6, 2.4, 3.3), amps=[1, 0.5, 0.3, 0.2], strike=0.6), 0.68)
+    mixat(x, OE.steam(0.35, 0.25, bright=0.8), 0.72)
+    return _verb(x, 'stone', 0.18, 0.35)
+
+
+def lift_loop(v):
+    """the cage lift running (loops, 4 s): a gear hum on whole cycles of the loop, the chain clanking over the sprocket
+    eight times a loop, a cable creak, rattle and a low rumble - everything wraps round the loop end"""
+    Tl = 4.0
+    n = int(SR * Tl)
+    t = np.arange(n) / SR
+    q = lambda f: round(f * Tl) / Tl
+    x = np.zeros(n)
+    for f, a in ((48.0, 1.0), (96.0, 0.5), (144.0, 0.3), (240.0, 0.12), (390.0, 0.06)):
+        x += a * np.sin(2 * np.pi * q(f) * t + U(0, 6.28))
+    x *= 0.12 * periodic_mod(n, [(8, 0.25), (16, 0.1)])
+    x += circ_noise(n, 30, 160, tilt=0.4) * 0.08 * periodic_mod(n, [(1, 0.2), (2, 0.15)])
+    x += circ_noise(n, 800, 5000, tilt=0.5) * 0.012 * periodic_mod(n, [(8, 0.6)])
+    for k in range(8):
+        at = k * Tl / 8 + U(-0.01, 0.01)
+        wrapadd(x, metal(U(700, 900), U(0.35, 0.5), 0.3, decay=0.05, ratios=(1, 1.6, 2.4, 3.3), amps=[1, 0.5, 0.3, 0.2], strike=0.6), at)
+        wrapadd(x, thud(140, 80, 0.03, 0.15, 0.4, 500), at)
+        for j in range(3):
+            wrapadd(x, metal(U(2200, 3600), U(0.06, 0.14), 0.08, decay=0.015, strike=0.4), at + 0.05 + j * 0.04 + U(0, 0.02))
+    for at in (0.7, 2.6):
+        m, tt = T(0.5)
+        f = 310 * (1 + 0.1 * tt) * (1 + 0.02 * smooth_noise(m, 20))
+        cr = np.sin(2 * np.pi * np.cumsum(f) / SR) + 0.6 * np.sin(2 * np.pi * np.cumsum(2.02 * f) / SR)
+        cr = bp(cr * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 23 * tt))), 300, 2500) * np.sin(np.pi * tt / 0.5) ** 2 * 0.05
+        wrapadd(x, cr, at)
+    return x
+
+
+def lift_stop(v):
+    """the lift arrives: the motor winds down, a brake squeals briefly, the cage lands with an iron clunk, chains settle"""
+    n, t = T(2.4)
+    x = np.zeros(n)
+    m, tt = T(1.0)
+    f = 48 * (1 - 0.55 * np.clip(tt / 0.9, 0, 1) ** 1.3)
+    hum = sum(a * np.sin(2 * np.pi * np.cumsum(f * k) / SR) for k, a in ((1, 1.0), (2, 0.5), (3, 0.3), (5, 0.12)))
+    mixat(x, hum * np.exp(-tt / 0.4) * 0.3 + lp(nz(m), 160) * np.exp(-tt / 0.35) * 0.25, 0.0)
+    m, tt = T(0.45)
+    sq = np.sin(2 * np.pi * np.cumsum(1250 * (1 - 0.12 * tt / 0.45) * (1 + 0.01 * smooth_noise(m, 30))) / SR)
+    sq += 0.4 * np.sin(2 * np.pi * np.cumsum(2550 * (1 - 0.12 * tt / 0.45)) / SR)
+    mixat(x, sq * np.sin(np.pi * np.clip(tt / 0.45, 0, 1)) ** 0.7 * 0.08, 0.15)
+    hit = 0.55
+    mixat(x, thud(130, 50, 0.08, 0.6, 1.0, 500), hit)
+    mixat(x, metal(260, 0.8, 1.0, decay=0.3, ratios=(1, 1.52, 2.43, 3.17, 4.4), amps=[1, 0.6, 0.4, 0.3, 0.15], strike=0.7), hit)
+    mixat(x, metal(410, 0.5, 0.7, decay=0.2, strike=0.5), hit + 0.01)
+    for i in range(10):
+        mixat(x, metal(U(1800, 3600), U(0.1, 0.35) * math.exp(-i / 6), 0.15, decay=0.02, strike=0.4), hit + 0.08 + i * 0.07 + U(0, 0.03))
+    return _verb(x, 'stone', 0.22, 0.6)
+
+
+def gate_open(v):
+    """an iron gate hauled open: a winch ratchet, iron grinding in its grooves, a deep groaning creak, and the clank as
+    it locks at the top"""
+    n, t = T(3.4)
+    x = np.zeros(n)
+    k = 0.0
+    while k < 2.3:
+        mixat(x, metal(U(1300, 1700), U(0.25, 0.45), 0.12, decay=0.025, ratios=(1, 1.6, 2.4, 3.3), amps=[1, 0.5, 0.3, 0.2],
+                       strike=0.6), k)
+        k += 1 / 9 + U(-0.008, 0.008)
+    env_ = np.clip(t / 0.25, 0, 1) * np.clip((2.4 - t) / 0.2, 0, 1)
+    x += bp(nz(n), 180, 1600) * (0.55 + 0.45 * np.clip(smooth_noise(n, 14), -1, 1.5)) * env_ * 0.45
+    f = 85 * (1 + 0.12 * np.clip(smooth_noise(n, 1.2), -1, 1))
+    groan = osc(f, 'saw') * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 11 * t + smooth_noise(n, 3))))
+    x += bp(groan, 150, 1200) * env_ * 0.12 + lp(nz(n), 110) * env_ * 0.35
+    mixat(x, metal(340, 0.9, 1.0, decay=0.3, ratios=(1, 1.47, 2.09, 2.76, 3.9), amps=[1, 0.7, 0.45, 0.3, 0.2], strike=0.8), 2.42)
+    mixat(x, thud(160, 60, 0.06, 0.5, 0.9, 600), 2.42)
+    mixat(x, metal(1150, 0.5, 0.4, decay=0.08, strike=0.5), 2.47)
+    return _verb(x, 'stone', 0.25, 0.8)
+
+
+def bell_big(v):
+    """the monastery's great bell: one huge strike - clapper thud, a long bronze hum (D2 strike, hum below), slowly
+    beating partials, a cathedral-long decay"""
+    L = 11.0
+    n, t = T(L)
+    f = hz(38)
+    x = _bell_partials(f, L, 1.0, 1.0, 1.7)
+    x += _bell_partials(f * 1.0028, L, 0.35, 0.6, 1.3)
+    x += lp(nz(n), 300) * np.exp(-t / 0.07) * 0.7 + bp(nz(n), 600, 3000) * np.exp(-t / 0.012) * 0.45
+    x *= 1 - np.exp(-t / 0.002)
+    return _verb(x, 'cathedral', 0.32, 3.5, fo=2.5)
+
+
+def net_throw(v):
+    """a weighted net flung: a fluttering swish of rope mesh, the lead weights ticking together, and the soft slap and
+    rustle as it lands"""
+    n, t = T(1.1)
+    x = np.zeros(n)
+    mixat(x, whoosh(0.5, 260, 1300, 350, q=0.7, peak=0.4, body=0.5, flutter=0.8), 0.0)
+    m = int(SR * 0.5)
+    mixat(x, bp(nz(m), 1500, 6000) * np.hanning(m) * (1 + np.clip(smooth_noise(m, 60), -1, 2)) * 0.12, 0.05)
+    for i in range(7):
+        mixat(x, metal(U(1100, 1600), U(0.15, 0.3), 0.1, decay=0.02, ratios=(1, 1.47, 2.3), amps=[1, 0.4, 0.2], strike=0.3), 0.08 + U(0, 0.4))
+    land = 0.55
+    mixat(x, thud(140, 70, 0.04, 0.3, 0.5, 900), land)
+    m, tt = T(0.35)
+    mixat(x, bp(nz(m), 500, 4000) * np.exp(-tt / 0.08) * 0.35, land)
+    for i in range(4):
+        mixat(x, thud(U(200, 300), 120, 0.015, 0.08, 0.25, 1200), land + U(0, 0.08))
+    return _verb(x, 'room', 0.15, 0.3)
+
+
+def chain_whip(v):
+    """a chain swung as a whip: links rattling through the swing, the air torn, then the crack and strike of the end"""
+    n, t = T(1.0)
+    x = np.zeros(n)
+    d = [0.34, 0.3][v]
+    mixat(x, whoosh(d, 300, 1900, 600, q=0.8, peak=0.8, body=0.4, flutter=0.6), 0.0)
+    for i in range(16):
+        at = (i / 16) ** 0.8 * d
+        mixat(x, metal(U(2000, 4200), U(0.1, 0.35) * (0.4 + at / d), 0.1, decay=U(0.015, 0.03), ratios=(1, 1.6, 2.4, 3.1),
+                       amps=[1, 0.6, 0.4, 0.2], strike=0.5), at)
+    mixat(x, OE.chain_hit(0.9, heavy=1.0, length=0.6) * 2.0, d)
+    m, tt = T(0.03)
+    mixat(x, bp(nz(m), 1500, 8000) * np.exp(-tt / 0.006) * 0.6, d)
+    return _verb(x, 'stone', 0.15, 0.35)
+
+
+def mirror_shatter(v):
+    """a mirror breaks: one sharp crack, a spray of glass shards (bright, then smaller pieces), an eerie ring of the
+    frame a little out of tune, and the last pieces tinkling down"""
+    n, t = T(2.6)
+    x = np.zeros(n)
+    x += hp(nz(n), 1800) * np.exp(-t / 0.012) * 0.45
+    mixat(x, thud(400, 200, 0.02, 0.1, 0.3, 3000), 0.0)
+    for i in range(90):
+        at = U(0, 1) ** 2.2 * 1.6
+        mixat(x, glassbell(U(2500, 9000), U(0.15, 0.6) * math.exp(-at / 0.8), 0.3, dec=U(0.05, 0.2)), at)
+    mixat(x, grains(1.4, 300, 3000, 12000, (0.0006, 0.003), decay=0.35, vel=0.7), 0.0)
+    for f, a in ((hz(91), 0.25), (hz(97), 0.18), (hz(98.3), 0.15)):
+        mixat(x, glassbell(f, a, 2.2, dec=1.1), 0.01)
+    for i in range(14):
+        mixat(x, glassbell(U(3000, 7000), U(0.05, 0.15), 0.2, dec=0.05), 0.6 + U(0, 1.4))
+    return _verb(x, 'glass', 0.25, 0.9)
+
+
+def core_pulse(v):
+    """a living core pulses: a deep pitch-falling thump, a dark swell (A1, its fifth, a tritone ghost), a glassy shimmer
+    riding on it"""
+    n, t = T(1.8)
+    x = np.zeros(n)
+    m, tt = T(0.8)
+    mixat(x, np.sin(2 * np.pi * np.cumsum(38 + 70 * np.exp(-tt / 0.05)) / SR) * np.exp(-tt / 0.22) * (1 - np.exp(-tt / 0.003))
+          * np.clip((0.8 - tt) / 0.2, 0, 1), 0.0)
+    sw = np.sin(np.pi * np.clip(t / 1.4, 0, 1)) ** 1.5
+    for f, a in ((55.0, 0.5), (82.4, 0.25), (77.8, 0.1), (110.0, 0.2), (220.0, 0.06)):
+        x += a * np.sin(2 * np.pi * f * t * (1 + 0.003 * np.sin(2 * np.pi * 3 * t)) + U(0, 6)) * sw * 0.6
+    sh = sum(a * np.sin(2 * np.pi * f * t + U(0, 6)) for f, a in ((1760, 0.04), (2637, 0.025), (3322, 0.015)))
+    x += sh * sw * (0.6 + 0.4 * np.sin(2 * np.pi * 7 * t))
+    x += lp(nz(n), 200) * np.exp(-t / 0.12) * 0.3
+    return _verb(x, 'hall', 0.25, 0.6)
+
+
+def sword_resonance(v):
+    """two holy swords ringing together, eerie: two steel rings a little less than a semitone apart beat against each
+    other, a ghost of a choir hums a tritone under them, a high harmonic whistles as they fade"""
+    L = 4.5
+    n, t = T(L)
+    x = np.zeros(n)
+    rat, am = (1, 2.32, 4.25, 1.47, 3.1), [1, 0.3, 0.12, 0.25, 0.1]
+    mixat(x, metal(hz(86), 0.6, L, decay=1.6, ratios=rat, amps=am, strike=0.3, spread=0.001), 0.0)
+    mixat(x, metal(hz(86.7), 0.5, L - 0.12, decay=1.5, ratios=rat, amps=am, strike=0.3, spread=0.001), 0.12)
+    ch = choir(hz(62), 3.6, 0.5, 'f', 'u', voices=5, attack=0.8, release=1.2).mean(0)
+    ch2 = choir(hz(68), 3.6, 0.3, 'f', 'u', voices=4, attack=1.0, release=1.2).mean(0)
+    m = min(len(ch), len(ch2))
+    mixat(x, lp(ch[:m] + ch2[:m], 1800) * 0.22, 0.15)
+    x += np.sin(2 * np.pi * hz(110) * t) * np.sin(np.pi * np.clip((t - 0.3) / 3.5, 0, 1)) ** 2 * 0.02
+    return _verb(x, 'chapel', 0.35, 2.0, fo=0.8)
+
+
+def sword_grant(v):
+    """the ceremony grants a sword: a harp-and-glass shimmer rising through D major, a soft choir chord blooming, a warm
+    low bell under it - a blessing, a little sad"""
+    L = 3.6
+    n, t = T(L)
+    x = np.zeros(n)
+    for i, m_ in enumerate((62, 66, 69, 74, 78, 81, 86, 90, 93)):
+        mixat(x, glassbell(hz(m_ + 12), 0.25 + 0.02 * i, 2.4, dec=1.2), 0.05 + i * 0.07)
+        mixat(x, O.harp(hz(m_), 1.5, 0.4), 0.05 + i * 0.07)
+    for m_ in (62, 69, 74, 78):
+        mixat(x, choir(hz(m_), 2.2, 0.35, 'f', 'a', voices=4, attack=0.6, release=1.0).mean(0), 0.3)
+    mixat(x, church_bell(hz(50), 0.5, 3.2, bright=0.8), 0.0)
+    x += hp(nz(n), 6000) * np.sin(np.pi * np.clip(t / 2.0, 0, 1)) ** 2 * 0.02
+    return _verb(x, 'cathedral', 0.3, 1.5, fo=0.8)
+
+
+def crowd_mourn(v):
+    """a mourning crowd (loops, 8 s): low murmured syllables, slow hums and sighs falling in pitch, a sob now and then, a
+    soft breath of the room under it - all wrapped round the loop"""
+    Tl = 8.0
+    n = int(SR * Tl)
+    x = circ_noise(n, 120, 1000, tilt=0.7) * periodic_mod(n, [(1, 0.2), (3, 0.1)]) * 0.04
+    for i in range(300):
+        f0 = U(85, 200)
+        part = 'bass' if f0 < 130 else 'tenor' if f0 < 170 else 'alto'
+        d = U(0.12, 0.35)
+        m, tt = T(d)
+        src = osc(f0 * (1 - U(0.02, 0.12) * tt / d), 'glott') + nz(m) * 0.2
+        syl = formant(src, part, ['o', 'u', 'a', 'e'][int(U(0, 4))], bwmul=2.0)
+        far = U(0.15, 1.0) ** 1.6
+        wrapadd(x, lp(syl * np.sin(np.pi * np.clip(tt / d, 0, 1)) ** 1.5, 1500 + 1500 * far) * far * 0.3, U(0, Tl))
+    for i in range(10):
+        f0 = U(110, 260)
+        d = U(0.8, 1.8)
+        m, tt = T(d)
+        src = osc(f0 * (1 - 0.18 * (tt / d) ** 1.5) * (1 + 0.01 * smooth_noise(m, 5)), 'glott') * 0.6 + nz(m) * 0.35
+        y = formant(src, 'tenor' if f0 < 180 else 'alto', ['u', 'o'][i % 2], bwmul=1.8)
+        e = np.minimum(1, tt / 0.25) * np.exp(-np.maximum(0, tt - d * 0.4) / (d * 0.3))
+        wrapadd(x, lp(y * e, 1800) * U(0.15, 0.35), U(0, Tl))
+    for i in range(3):
+        at, f0 = U(0, Tl), U(230, 330)
+        for j in range(3):
+            d = U(0.08, 0.14)
+            m, tt = T(d)
+            src = osc(f0 * (1 - 0.1 * tt / d), 'glott') * 0.5 + nz(m) * 0.5
+            wrapadd(x, lp(formant(src, 'alto', 'u', bwmul=2.2) * np.sin(np.pi * tt / d) ** 2, 2200) * 0.12, at + j * U(0.16, 0.24))
+    return x
+
+
+def collapse_rumble(v):
+    """the city coming down: a deep rumble swelling and rolling, masonry crashing in waves (stone, timber, iron), one
+    great fall, then dust and grit settling"""
+    L = 5.5
+    n, t = T(L)
+    x = np.zeros(n)
+    sw = np.clip(t / 0.6, 0, 1) * np.exp(-np.maximum(0, t - 3.0) / 0.9)
+    x += bp(nz(n), 22, 110) * (0.7 + 0.3 * np.clip(smooth_noise(n, 2), -1, 1.5)) * sw * 1.3
+    x += bp(nz(n), 110, 600) * np.clip(smooth_noise(n, 3), 0, 2) * sw * 0.35
+    at = 0.15
+    while at < 3.8:
+        a = U(0.4, 1.0) * (1.0 if at < 3.0 else 0.5)
+        mixat(x, boom(a * 0.7, U(70, 110), 30, 1.2), at)
+        mixat(x, lp(grains(0.6, 50, 200, 3000, (0.003, 0.02), decay=0.25, vel=a * 0.6), 3500), at)
+        if U(0, 1) < 0.35:
+            mixat(x, lp(click(0.005, 300, 3000, a), 2500), at)
+            mixat(x, ks(U(120, 200), 0.3, a * 0.6, decay=0.15, bright=0.3, pick=0.5), at)
+        if U(0, 1) < 0.25:
+            mixat(x, metal(U(250, 500), a * 0.5, 0.6, decay=0.15, ratios=(1, 2.11, 2.93, 4.07), amps=[1, 0.5, 0.35, 0.2], strike=0.6), at)
+        at += U(0.12, 0.45)
+    mixat(x, boom(1.0, 90, 24, 2.5) * 1.4, 1.6)
+    mixat(x, lp(grains(1.6, 200, 200, 4000, (0.003, 0.02), decay=0.6, vel=0.8), 4000), 1.62)
+    mixat(x, grains(2.0, 120, 2500, 8000, (0.001, 0.004), decay=0.9, vel=0.2), 2.0)
+    return _verb(np.tanh(x * 1.1), 'hall', 0.25, 1.2, fo=1.0)
+
+
+SFX.update({
+    'skill_breach': (skill_breach, 1, 0.9, False), 'skill_quake': (skill_quake, 1, 1.0, False),
+    'skill_rise': (skill_rise, 1, 0.8, False), 'skill_dive': (skill_dive, 1, 0.9, False),
+    'skill_stance': (skill_stance, 1, 0.7, False), 'skill_mirror': (skill_mirror, 1, 0.85, False),
+    'form_swap': (form_swap, 1, 0.7, False), 'steam_burst': (steam_burst, 2, 0.8, False),
+    'valve_turn': (valve_turn, 1, 0.7, False), 'lift_loop': (lift_loop, 1, 0.5, True),
+    'lift_stop': (lift_stop, 1, 0.85, False), 'gate_open': (gate_open, 1, 0.9, False),
+    'bell_big': (bell_big, 1, 1.0, False), 'net_throw': (net_throw, 1, 0.8, False),
+    'chain_whip': (chain_whip, 2, 0.85, False), 'mirror_shatter': (mirror_shatter, 1, 0.9, False),
+    'core_pulse': (core_pulse, 1, 0.85, False), 'sword_resonance': (sword_resonance, 1, 0.8, False),
+    'sword_grant': (sword_grant, 1, 0.8, False), 'crowd_mourn': (crowd_mourn, 1, 0.4, True),
+    'collapse_rumble': (collapse_rumble, 1, 1.0, False),
+})
+for _tgt, _ids in {   # third batch
+    -15: ['skill_quake', 'collapse_rumble'],
+    -16: ['bell_big'],
+    -17: ['skill_breach', 'skill_dive', 'mirror_shatter', 'chain_whip'],
+    -18: ['skill_rise', 'skill_mirror', 'steam_burst', 'gate_open', 'net_throw', 'sword_resonance', 'sword_grant', 'core_pulse',
+          'lift_stop'],
+    -20: ['skill_stance', 'form_swap', 'valve_turn'],
+    -24: ['lift_loop'],
+    -27: ['crowd_mourn'],
+}.items():
+    GROUP.setdefault(_tgt, []).extend(_ids)
 TARGET_OF = {sid: tgt for tgt, ids in GROUP.items() for sid in ids}
 
 

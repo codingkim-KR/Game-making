@@ -33,6 +33,8 @@
     "js/data/rooms/c1_prologue.js",
     "js/data/rooms/c1_ch1.js",
     "js/data/story_c1.js",
+    "js/data/story_c2.js",
+    "js/data/rooms/c2.js",
     "js/data/rooms/arena_c3.js",
     "js/data/rooms/arena_c4.js",
     "js/data/rooms/arena_karden.js",

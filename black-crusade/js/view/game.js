@@ -6,6 +6,7 @@
   const BC = root.BC;
   const T = BC.T, VW = BC.VW, VH = BC.VH;
   const STEP = 1000 / 60;
+  const OUTC = 0x140f17;
 
   // procedural fallback arcs (when a sheet has no tips): [cx, cy, r, a0, a1] facing right, degrees, 0 = forward, + = down
   const ARCS = {
@@ -35,6 +36,9 @@
       this.propg = this.add.graphics().setDepth(7);
       this.projg = this.add.graphics().setDepth(14);   // procedural projectiles / thrown rocks
       this.warng = this.add.graphics().setDepth(6);    // ground warnings (landing shadows, eruption lines)
+      this.mechg = this.add.graphics().setDepth(7.5);  // mechanisms (lifts, levers, gates, bells) without art
+      this.mechfg = this.add.graphics().setDepth(13.5); // steam plumes, wind streaks, skill projectiles
+      this.ghosts = [];                                // afterimages (skills, form swap)
       this.debug = false;
       this.lights = [];
       if (!this.textures.exists('glow')) {   // soft radial light (additive) for lanterns, candles, braziers
@@ -112,13 +116,15 @@
     }
     prefetchNeighbours(def) {
       const ids = [];
-      for (const k in def.doors || {}) { const r = BC.ROOMS[def.doors[k][0]]; if (r && r.music) ids.push(r.music); }
+      for (const k in def.doors || {}) { const d = def.doors[k]; const r = Array.isArray(d) ? BC.ROOMS[d[0]] : null; if (r && r.music) ids.push(r.music); }
       if (def.prefetch) ids.push(...def.prefetch);
       BC.audio.prefetch(ids);
     }
 
     buildRoom(rid) {
       for (const o of this.roomObjs || []) o.destroy();
+      for (const gh of this.ghosts || []) gh.im.destroy();
+      this.ghosts = [];
       this.roomObjs = [];
       this.lights = [];
       for (const [e, s] of this.spr) s.destroy();
@@ -264,7 +270,8 @@
       cam.fadeOut(140, 0, 0, 0);
       cam.once('camerafadeoutcomplete', () => {
         const keepV = pd.edge === 'U' || pd.edge === 'B';
-        this.enterRoom(pd.room, { door: pd.door, face: pd.edge === 'L' ? -1 : pd.edge === 'R' ? 1 : p.face, vy: pd.vy, keepV }, () => {
+        const entry = pd.x != null ? { x: pd.x, y: pd.y, face: pd.face || p.face } : { door: pd.door, face: pd.edge === 'L' ? -1 : pd.edge === 'R' ? 1 : pd.face || p.face, vy: pd.vy, keepV };
+        this.enterRoom(pd.room, entry, () => {
           cam.fadeIn(160, 0, 0, 0);
           this.trans = false;
         });
@@ -419,6 +426,240 @@
     ev_pickup(e) { this.addFx({ kind: 'ring', x: e.x, y: e.y - 6, life: 14, r: 2, col: 0xf6e6b0 }); }
     ev_stomp(e) { this.shake(e.mag || 2.5, 10); this.dust(e.x, e.y, 6); }
     ev_shake(e) { this.shake(e.mag || 3, e.t || 12); }
+
+    // ---------------------------------------------------------------- holy sword: skills and form swap
+    ev_skill(e) {
+      const p = this.world.player, sk = BC.SKILLS && BC.SKILLS[e.id];
+      const col = sk && BC.LINEAGES[sk.lineage] ? BC.LINEAGES[sk.lineage].col : 0xe6c065;
+      this.addFx({ kind: 'ring', x: p.b.x, y: p.b.y - 22, life: 16, r: 6, col });
+      this.addFx({ kind: 'flash', x: p.b.x + p.face * 6, y: p.b.y - 26, life: 6, r: 10 });
+      for (let i = 0; i < 10; i++) { const a = Math.random() * Math.PI * 2; this.addFx({ kind: 'spark', x: p.b.x, y: p.b.y - 24, vx: Math.cos(a) * 2, vy: Math.sin(a) * 2 - 0.5, life: 14, col }); }
+      this.cameras.main.flash(60, 255, 236, 190, true);
+    }
+    ev_skill_fx(e) {
+      const p = this.world.player, f = p.face, x = e.x, y = e.y;
+      switch (e.kind) {
+        case 'crouch': this.dust(x, y, 4); this.addFx({ kind: 'streak', x: x - f * 4, y: y - 30, a: f > 0 ? Math.PI : 0, len: 14, life: 9, col: 0xe6a04a }); break;
+        case 'dash':
+          this.dust(x, y, 8); this.shake(2, 8);
+          for (let i = 0; i < 6; i++) this.addFx({ kind: 'streak', x: x - f * 10, y: y - 8 - i * 6, a: f > 0 ? Math.PI : 0, len: 18 + Math.random() * 12, life: 10, col: 0xf6d090 });
+          break;
+        case 'slam':
+          this.shake(4, 16); this.dust(x - 16, y, 6); this.dust(x + 16, y, 6);
+          this.addFx({ kind: 'ring', x, y: y - 6, life: 20, r: 8, col: 0xe6a04a });
+          this.addFx({ kind: 'flash', x: x + f * 14, y: y - 6, life: 8, r: 18 });
+          for (let i = 0; i < 14; i++) this.addFx({ kind: 'chunk', x: x + (Math.random() - 0.5) * 40, y: y - 4, vx: (Math.random() - 0.5) * 4, vy: -2 - Math.random() * 4, life: 34 });
+          break;
+        case 'rise':
+          this.dust(x, y, 5);
+          for (let i = 0; i < 5; i++) this.addFx({ kind: 'streak', x: x + (i - 2) * 5, y: y - 6, a: -Math.PI / 2, len: 16 + Math.random() * 10, life: 10, col: 0x8fc0ff });
+          break;
+        case 'rise_top': this.addFx({ kind: 'ring', x, y: y - 24, life: 14, r: 4, col: 0x8fc0ff }); break;
+        case 'dive': for (let i = 0; i < 4; i++) this.addFx({ kind: 'streak', x, y: y - 24, a: Math.atan2(-1, -f), len: 14 + i * 4, life: 9, col: 0x8fc0ff }); break;
+        case 'bounce': this.addFx({ kind: 'ring', x, y: y - 10, life: 12, r: 4, col: 0x8fc0ff }); break;
+        case 'impact':
+          this.dust(x, y, 10); this.addFx({ kind: 'ring', x, y: y - 4, life: 18, r: 6, col: 0x8fc0ff });
+          for (let i = 0; i < 8; i++) this.addFx({ kind: 'chunk', x: x + (Math.random() - 0.5) * 24, y: y - 3, vx: (Math.random() - 0.5) * 3, vy: -1.5 - Math.random() * 3, life: 28 });
+          break;
+        case 'stance': this.addFx({ kind: 'ring', x, y: y - 22, life: 20, r: 14, col: 0xf2ecdc }); this.addFx({ kind: 'aura', who: p, life: 46, col: 0xf2ecdc }); break;
+        case 'guard': this.addFx({ kind: 'ring', x, y: y - 22, life: 12, r: 10, col: 0xf2ecdc }); break;
+        case 'counter':
+          this.shake(3, 10); this.cameras.main.flash(70, 255, 250, 235, true);
+          this.addFx({ kind: 'flash', x: x + f * 10, y: y - 26, life: 9, r: 22 });
+          for (let i = 0; i < 8; i++) this.addFx({ kind: 'streak', x: x + f * 10, y: y - 26, a: i * Math.PI / 4, len: 16, life: 9, col: 0xffffff });
+          break;
+        case 'beam': this.addFx({ kind: 'flash', x: x + f * 20, y: y - 22, life: 7, r: e.power > 1 ? 18 : 12 }); break;
+        case 'beam_end': case 'wave_end': this.dust(x, y + (e.kind === 'beam_end' ? 12 : 0), 4); this.addFx({ kind: 'flash', x, y, life: 5, r: 8 }); break;
+      }
+    }
+    ev_swap(e) {
+      const p = this.world.player;
+      if (!p || e.who && e.who !== p) return;
+      const col = e.form === 'great' ? 0xe6a04a : e.form === 'rapier' ? 0x8fc0ff : 0xf2ecdc;
+      this.addFx({ kind: 'ring', x: p.b.x, y: p.b.y - 24, life: 14, r: 5, col });
+      // a glint running up the blade
+      for (let i = 0; i < 8; i++) this.addFx({ kind: 'spark', x: p.b.x + p.face * (8 + i * 3), y: p.b.y - 20 - i * 2, vx: p.face * 0.3, vy: -0.6 - Math.random(), life: 10 + i, col });
+      this.addGhost(p, col);
+      const u = this.scene.get('UI');
+      if (u && u.bark && BC.WEAPONS[e.form] && this.world.game.flags.sword_granted) u.bark(p, BC.WEAPONS[e.form].name, 800);
+    }
+    ev_guard_break(e) {
+      this.shake(3.5, 12);
+      this.addFx({ kind: 'ring', x: e.x, y: e.y, life: 16, r: 6, col: 0xe6a04a });
+      for (let i = 0; i < 12; i++) { const a = (e.dir > 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 2; this.addFx({ kind: 'spark', x: e.x, y: e.y, vx: Math.cos(a) * 3, vy: Math.sin(a) * 3 - 1, life: 14, col: 0xfff1c0 }); }
+    }
+    ev_stun(e) { this.addFx({ kind: 'stars', x: e.x, y: e.y, who: e.who, life: 80 }); }
+    ev_steam(e) { for (let i = 0; i < 8; i++) this.addFx({ kind: 'dust', x: e.x + (Math.random() - 0.5) * 20, y: e.y, vx: (Math.random() - 0.5) * 1.6, vy: -0.5 - Math.random(), life: 22 }); }
+    ev_lift(e) { if (e.stop) this.dust(e.x, e.y, 3); }
+    ev_lever(e) { this.addFx({ kind: 'ring', x: e.x, y: e.y, life: 10, r: 2, col: e.on ? 0xe6c065 : 0xd8d0c0 }); }
+    ev_bell(e) { if (e.ring) { this.addFx({ kind: 'ring', x: e.x, y: e.y, life: 30, r: 10, col: 0xe6c065 }); this.addFx({ kind: 'ring', x: e.x, y: e.y, life: 40, r: 4, col: 0xe6c065 }); } }
+    ev_shutter(e) { this.shake(1.5, 8); this.dust(e.x, e.y, 6); }
+
+    // afterimage of an actor's current frame (skills, swaps)
+    addGhost(e, col) {
+      if (!e.sheet || !this.textures.exists(e.sheet)) return;
+      const sd = BC.sheetData(e.sheet), fr = sd && BC.frameOf(e.sheet, e.anim, Math.floor(e.animT));
+      if (!fr) return;
+      const ax = sd.anchor[0] / sd.size[0], ay = sd.anchor[1] / sd.size[1];
+      const im = this.add.image(Math.round(e.b.x), Math.round(e.b.y), e.sheet, fr).setDepth(11).setFlipX(e.face < 0)
+        .setOrigin(e.face < 0 ? 1 - ax : ax, ay).setTintFill(col || 0xe6c065).setAlpha(0.42).setBlendMode(Phaser.BlendModes.ADD);
+      this.ghosts.push({ im, t: 0, life: 14 });
+      if (this.ghosts.length > 14) this.ghosts.shift().im.destroy();
+    }
+    drawGhosts(adv) {
+      for (let i = this.ghosts.length - 1; i >= 0; i--) {
+        const gh = this.ghosts[i];
+        if (adv) gh.t++;
+        if (gh.t >= gh.life) { gh.im.destroy(); this.ghosts.splice(i, 1); continue; }
+        gh.im.setAlpha(0.42 * (1 - gh.t / gh.life));
+      }
+    }
+
+    // ---------------------------------------------------------------- mechanisms without art (mechanisms.js)
+    drawMech(e) {
+      const g = this.mechg, fg = this.mechfg, t = e.animT || 0, room = this.world.room;
+      const OUT = 0x140f17, IRON = 0x4a4450, IRON_L = 0x7a7480, BRASS = 0xb08a4a, BRASS_L = 0xe6c065, WOOD = 0x6a4a32, WOOD_L = 0x8e6a48;
+      const x = Math.round(e.b.x), y = Math.round(e.b.y);
+      switch (e.mech) {
+        case 'lift': {
+          const w = e.b.w, x0 = Math.round(e.m.x0), top = Math.round(e.m.top);
+          if (e.chain) {   // chains up to the ceiling
+            for (const cx of [x0 + 4, x0 + w - 5]) {
+              let cy = top - 1, n = 0;
+              while (cy > 0 && !room.solidPx(cx, cy) && n++ < 40) cy -= 8;
+              g.fillStyle(OUT, 1); g.fillRect(cx - 1, cy, 3, top - cy);
+              for (let yy = top - 4; yy > cy; yy -= 4) { g.fillStyle(((yy + Math.round(e.m.top)) >> 2) % 2 ? IRON_L : IRON, 1); g.fillRect(cx, yy, 1, 3); }
+            }
+          }
+          if (e.kind === 'cage' || e.kind === 'basket') {
+            const h = e.kind === 'cage' ? 44 : 14;
+            g.fillStyle(OUT, 1); g.fillRect(x0 - 1, top - h, 2, h); g.fillRect(x0 + w - 1, top - h, 2, h); g.fillRect(x0, top - h, w, 2);
+            g.fillStyle(e.kind === 'cage' ? IRON_L : WOOD_L, 0.9);
+            for (let xx = x0 + 4; xx < x0 + w - 2; xx += 6) g.fillRect(xx, top - h + 2, 1, h - 2);
+          }
+          g.fillStyle(OUT, 1); g.fillRect(x0 - 1, top - 1, w + 2, 8);
+          g.fillStyle(e.kind === 'cage' ? IRON : WOOD, 1); g.fillRect(x0, top, w, 6);
+          g.fillStyle(e.kind === 'cage' ? IRON_L : WOOD_L, 1); g.fillRect(x0, top, w, 1);
+          for (let xx = x0 + 3; xx < x0 + w - 1; xx += 8) { g.fillStyle(BRASS, 1); g.fillRect(xx, top + 2, 2, 2); }
+          if (e.moving) { g.fillStyle(0xd8d0c0, 0.35); g.fillRect(x0 + ((t * 2) % w), top + 5, 3, 1); }
+          break;
+        }
+        case 'lever': {
+          if (e.kind === 'lever') {
+            g.fillStyle(OUT, 1); g.fillRect(x - 6, y - 6, 12, 6);
+            g.fillStyle(IRON, 1); g.fillRect(x - 5, y - 5, 10, 5);
+            g.fillStyle(IRON_L, 1); g.fillRect(x - 5, y - 5, 10, 1);
+            const k = Math.min(1, t / 8), want = e.on ? 0.7 : -0.7, a = e.on ? BC.lerp(-0.7, 0.7, k) : BC.lerp(0.7, -0.7, k);
+            const aa = (t >= 8 ? want : a) * e.face, L = 15;
+            const hx = x + Math.sin(aa) * L, hy = y - 4 - Math.cos(aa) * L;
+            g.lineStyle(3, OUT, 1); g.lineBetween(x, y - 4, hx, hy);
+            g.lineStyle(1, IRON_L, 1); g.lineBetween(x, y - 4, hx, hy);
+            g.fillStyle(OUT, 1); g.fillCircle(hx, hy, 3);
+            g.fillStyle(e.on ? BRASS_L : 0xb83a2f, 1); g.fillCircle(hx, hy, 2);
+          } else {
+            const r = 7, cy = y - 10, spin = (e.on ? 1 : -1) * Math.min(t, 24) * 0.12;
+            g.fillStyle(OUT, 1); g.fillRect(x - 2, cy, 4, y - cy);
+            g.fillStyle(IRON, 1); g.fillRect(x - 1, cy, 2, y - cy);
+            g.lineStyle(3, OUT, 1); g.strokeCircle(x, cy, r);
+            g.lineStyle(1, e.kind === 'valve' ? 0xb83a2f : BRASS, 1); g.strokeCircle(x, cy, r);
+            for (let i = 0; i < 4; i++) { const a = spin + i * Math.PI / 2; g.lineStyle(1, IRON_L, 1); g.lineBetween(x, cy, x + Math.cos(a) * r, cy + Math.sin(a) * r); }
+            g.fillStyle(e.on ? BRASS_L : IRON_L, 1); g.fillRect(x - 1, cy - 1, 2, 2);
+          }
+          break;
+        }
+        case 'shutter': {
+          const w = e.b.w, h = e.b.h, x0 = Math.round(e.b.x - w / 2), top = y - h, bottom = Math.round(y - e.open * (h - 6));
+          if (bottom - top < 2) break;
+          g.fillStyle(OUT, 1); g.fillRect(x0 - 1, top, w + 2, 3);
+          for (let xx = x0 + 2; xx < x0 + w - 1; xx += 4) {
+            g.fillStyle(OUT, 1); g.fillRect(xx - 1, top, 3, bottom - top);
+            g.fillStyle(IRON_L, 1); g.fillRect(xx, top, 1, bottom - top);
+            g.fillStyle(OUT, 1); g.fillTriangle(xx - 1, bottom, xx + 2, bottom, xx + 0.5, bottom + 3);
+          }
+          for (let yy = bottom - 10; yy > top + 2; yy -= 14) { g.fillStyle(OUT, 1); g.fillRect(x0, yy - 1, w, 3); g.fillStyle(IRON, 1); g.fillRect(x0, yy, w, 1); }
+          break;
+        }
+        case 'steam': {
+          const w = e.b.w, h = e.b.h, x0 = Math.round(x - w / 2);
+          g.fillStyle(OUT, 1); g.fillRect(x0, y - 3, w, 3);
+          g.fillStyle(IRON, 1); for (let xx = x0 + 1; xx < x0 + w - 1; xx += 3) g.fillRect(xx, y - 2, 2, 1);
+          if (e.phase === 'warn') {
+            const a = 0.45 + 0.35 * Math.sin(t * 0.5);
+            g.fillStyle(0xff4a3a, a * 0.85); g.fillRect(x0, y - 4, w, 1);
+            g.fillStyle(0xff4a3a, a * 0.35); g.fillRect(x0, y - 6, w, 2);
+            for (let xx = x0 + ((t >> 2) % 6); xx < x0 + w; xx += 6) { g.fillStyle(0xffd0a0, a * 0.7); g.fillRect(xx, y - 5, 2, 1); }
+            for (let i = 0; i < 3; i++) { const py = y - 6 - ((t * 0.8 + i * 9) % 18); fg.fillStyle(0xe8e4dc, 0.25); fg.fillCircle(x0 + w * (0.25 + 0.25 * i), py, 2); }
+          }
+          if (e.power > 0.02) {
+            const H = h * Math.min(1, e.power * 1.4), n = Math.round(w / 3) + 6;
+            for (let i = 0; i < n; i++) {
+              const ph = ((t * 2.6 + i * 37) % H) / H, py = y - 4 - ph * H;
+              const px = x + Math.sin(i * 1.7 + t * 0.09) * (w / 2 - 3) * (0.35 + ph * 0.8);
+              const r = 3 + ph * 8;
+              fg.fillStyle(ph < 0.2 ? 0xffffff : 0xdcd8d0, 0.42 * (1 - ph) * e.power); fg.fillCircle(px, py, r);
+            }
+          }
+          break;
+        }
+        case 'bell': {
+          const big = e.big, bw = big ? 26 : 12, bh = big ? 26 : 14, pivotY = y - e.b.h, a = e.swing;
+          // yoke
+          g.fillStyle(OUT, 1); g.fillRect(x - bw / 2 - 6, pivotY - 5, bw + 12, 5);
+          g.fillStyle(WOOD, 1); g.fillRect(x - bw / 2 - 5, pivotY - 4, bw + 10, 3);
+          const R = (px, py) => ({ x: x + px * Math.cos(a) - py * Math.sin(a), y: pivotY + px * Math.sin(a) + py * Math.cos(a) });
+          const body = [R(-bw * 0.28, 2), R(bw * 0.28, 2), R(bw * 0.4, bh * 0.6), R(bw * 0.5, bh), R(-bw * 0.5, bh), R(-bw * 0.4, bh * 0.6)];
+          g.fillStyle(OUT, 1); g.fillPoints(body.map(q => ({ x: q.x + (q.x > x ? 1 : -1), y: q.y + 1 })), true);
+          g.fillStyle(0x8a6a2e, 1); g.fillPoints(body, true);
+          const hl = [R(-bw * 0.22, 3), R(-bw * 0.1, 3), R(-bw * 0.18, bh * 0.9), R(-bw * 0.36, bh * 0.9)];
+          g.fillStyle(0xc8a058, 1); g.fillPoints(hl, true);
+          const rim = R(0, bh); g.fillStyle(BRASS_L, 1); g.fillRect(Math.round(rim.x - bw / 2), Math.round(rim.y) - 1, bw, 1);
+          const cl = R(Math.sin(a * 2) * 2, bh + 2); g.fillStyle(OUT, 1); g.fillCircle(cl.x, cl.y, big ? 3 : 2);
+          if (e.cd > (big ? 60 : 70)) { fg.lineStyle(1, BRASS_L, (e.cd - 60) / 40); fg.strokeCircle(x, pivotY + bh / 2, bw * 0.8 + (90 - e.cd) * 1.5); }
+          break;
+        }
+        case 'wind': {
+          if (e.power <= 0.02) break;
+          const w = e.b.w, h = e.b.h, x0 = x - w / 2;
+          g.fillStyle(OUT, 1); g.fillRect(Math.round(x0), y - 3, w, 3);
+          g.fillStyle(IRON_L, 1); for (let xx = Math.round(x0) + 1; xx < x0 + w - 1; xx += 3) g.fillRect(xx, y - 2, 1, 1);
+          for (let i = 0; i < 10; i++) {
+            if (e.dir === 'up') {
+              const ph = ((t * 3 + i * 53) % h) / h, px = x0 + ((i * 37) % w), py = y - ph * h;
+              fg.fillStyle(0xe8f0ff, 0.28 * (1 - ph) * e.power); fg.fillRect(Math.round(px), Math.round(py), 1, 6 + Math.round(ph * 6));
+            } else {
+              const d = e.dir === 'left' ? -1 : 1, ph = ((t * 3 + i * 53) % w) / w, py = y - ((i * 29) % h), px = d > 0 ? x0 + ph * w : x0 + w - ph * w;
+              fg.fillStyle(0xe8f0ff, 0.28 * (1 - ph) * e.power); fg.fillRect(Math.round(px), Math.round(py), 8, 1);
+            }
+          }
+          break;
+        }
+        case 'portal': break;   // doorways are drawn by the room's props
+      }
+    }
+    // the knight's skill projectiles: sword beam (crescent) and floor shock wave
+    drawPProj(e) {
+      const g = this.mechfg, x = e.b.x, f = e.face, t = e.t || 0;
+      if (e.kind === 'beam') {
+        const y = e.b.y - 14, big = e.power > 1.5, R = big ? 16 : 12;
+        for (let k = 3; k >= 0; k--) {   // trailing afterimages
+          const ox = x - f * k * 7, a = k === 0 ? 1 : 0.3 - k * 0.06;
+          const pts = [];
+          for (let i = 0; i <= 8; i++) { const an = (-70 + 140 * i / 8) * Math.PI / 180; pts.push({ x: ox + f * Math.cos(an) * R, y: y + Math.sin(an) * R * 1.3 }); }
+          for (let i = 8; i >= 0; i--) { const an = (-60 + 120 * i / 8) * Math.PI / 180; pts.push({ x: ox + f * (Math.cos(an) * R * 0.55 - 3), y: y + Math.sin(an) * R * 1.1 }); }
+          g.fillStyle(k === 0 ? 0xf6efdc : 0xe6c065, a); g.fillPoints(pts, true);
+        }
+        g.fillStyle(0xffffff, 0.9); g.fillRect(Math.round(x + f * R * 0.7) - 1, Math.round(y - R * 0.5), 2, Math.round(R));
+        if (t % 3 === 0) this.addFx({ kind: 'spark', x: x - f * 6, y: y + (Math.random() - 0.5) * R * 2, vx: -f * 0.5, vy: 0, life: 10, col: 0xe6c065 });
+      } else {
+        const y = e.b.y;
+        for (let i = 0; i < 4; i++) {
+          const ox = x - f * i * 5, hh = (18 - i * 4) * (0.7 + 0.3 * Math.sin(t * 0.8 + i));
+          g.fillStyle(OUTC, 1); g.fillTriangle(ox - 4, y, ox + 4, y, ox + f * 1, y - hh - 1);
+          g.fillStyle(i === 0 ? 0xf6d090 : 0xe6a04a, 1 - i * 0.2); g.fillTriangle(ox - 3, y, ox + 3, y, ox + f * 1, y - hh);
+        }
+        if (t % 2 === 0) this.addFx({ kind: 'chunk', x: x + (Math.random() - 0.5) * 8, y: y - 2, vx: (Math.random() - 0.5) * 2, vy: -1 - Math.random() * 2, life: 18 });
+      }
+    }
     dust(x, y, n) {
       for (let i = 0; i < n; i++) this.addFx({ kind: 'dust', x: x + (Math.random() - 0.5) * 10, y: y - 2, vx: (Math.random() - 0.5) * 1.2, vy: -Math.random() * 0.6, life: 18 + Math.random() * 10 });
     }
@@ -518,7 +759,9 @@
       } else this.stepPhase = -1;
       // sprites
       const seen = new Set();
-      this.propg.clear(); this.projg.clear(); this.warng.clear();
+      this.propg.clear(); this.projg.clear(); this.warng.clear(); this.mechg.clear(); this.mechfg.clear();
+      if (delta > 0 && (p.state === 'skill' || p.swapT > 8) && (w.tick % 3 === 0)) this.addGhost(p, p.state === 'skill' && p.skill ? (BC.LINEAGES && BC.LINEAGES[p.skill.lineage] ? BC.LINEAGES[p.skill.lineage].col : 0xe6c065) : 0xf6efdc);
+      this.drawGhosts(delta > 0);
       this.drawEnt(p, seen, 12);
       for (const e of w.ents) if (!e.dead || e.state === 'dead') this.drawEnt(e, seen, e.enemy ? 10 : e.npc ? 8 : e.depth || 9);
       for (const [e, s] of this.spr) if (!seen.has(e)) { s.destroy(); this.spr.delete(e); }
@@ -533,6 +776,8 @@
       const art = !!(sd && this.textures.exists(e.sheet));
       if (e.warn) { this.drawWarn(e); return; }
       if (!art) {
+        if (e.mech) { this.drawMech(e); return; }
+        if (e.pproj) { this.drawPProj(e); return; }
         if (e.rest || e.pickup) { this.drawProcProp(e); return; }
         if (e.proj || e.rock) { this.drawProcProj(e); return; }
         if (e.deco || e.gate) return;   // decoration without art: draw nothing rather than a box
@@ -710,6 +955,21 @@
             const a = Math.sin(Math.PI * f.t / f.life);
             if (f.kind === 'teleground') { const hw = 6 + 8 * a; g.fillStyle(col, 0.85 * a); g.fillRect(f.x - hw, f.y, hw * 2, 1); g.fillStyle(col, 0.35 * a); g.fillRect(f.x - hw * 0.6, f.y - 2, hw * 1.2, 1); }
             else { g.fillStyle(col, 0.7 * a); g.fillRect(f.x, f.y - 40, 1, 40); g.fillStyle(col, 0.9 * a); g.fillRect(f.x - 3, f.y - 1, 7, 1); }
+            break;
+          }
+          case 'aura': {   // a stance held: a pale outline breathing around the knight
+            const who = f.who; if (!who || who.state !== 'skill') { f.t = f.life; break; }
+            const r = 16 + 2 * Math.sin(f.t * 0.4);   // strokeEllipse takes width/height: keep it wider than the knight
+            g.lineStyle(3, 0x14101c, 0.22 * k + 0.12); g.strokeEllipse(who.b.x, who.b.y - 22, r * 2.5, r * 3.5);
+            g.lineStyle(1, f.col || 0xf2ecdc, 0.5 * k + 0.3); g.strokeEllipse(who.b.x, who.b.y - 22, r * 2.5, r * 3.5);
+            g.lineStyle(1, f.col || 0xf2ecdc, 0.25 * k + 0.1); g.strokeEllipse(who.b.x, who.b.y - 22, r * 2.0, r * 3.0);
+            if (f.t % 4 === 0) this.addFx({ kind: 'ember', x: who.b.x + (Math.random() - 0.5) * 20, y: who.b.y - 4, vx: 0, vy: -0.6, life: 20 });
+            break;
+          }
+          case 'stars': {   // stunned by a bell
+            const who = f.who, x = who && !who.dead ? who.b.x : f.x, y = who && !who.dead ? who.b.y - who.b.h - 6 : f.y;
+            if (who && who.state !== 'stagger') { f.t = f.life; break; }
+            for (let i = 0; i < 3; i++) { const a = f.t * 0.12 + i * 2.09; g.fillStyle(0xe6c065, Math.min(1, k * 2)); g.fillRect(Math.round(x + Math.cos(a) * 8), Math.round(y + Math.sin(a) * 2.5), 2, 2); }
             break;
           }
           case 'tele': {

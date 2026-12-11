@@ -168,8 +168,11 @@
       if (!edge) return;
       const d = this.doorAt(edge, coord);
       if (!d) { if (edge === 'L') b.x = 2; if (edge === 'R') b.x = room.pw - 2; return; }
-      const link = (room.def.doors || {})[d.ch];
-      if (!link) return;
+      // a door link is [room, door mark], {room, x, y, face} (px) or fn(game, world) -> either | null (shut)
+      let link = (room.def.doors || {})[d.ch];
+      if (typeof link === 'function') link = link(this.game, this);
+      if (!link) { if (edge === 'L') b.x = 2; if (edge === 'R') b.x = room.pw - 2; return; }
+      if (!Array.isArray(link)) { this.pending = Object.assign({ edge, face: p.face }, link); return; }
       this.pending = { room: link[0], door: link[1], edge, vy: edge === 'U' ? -6.4 : edge === 'B' ? b.vy : undefined, face: p.face };
     }
 
@@ -191,7 +194,13 @@
       this.lastPlayerBox = hb;
       let any = false;
       for (const e of this.ents) {
-        if (e.dead || !e.hurtbox || p.hitSet.has(e)) continue;
+        if (e.dead || p.hitSet.has(e)) continue;
+        if (e.struck) {   // mechanisms (bells, levers): struck once per swing, no damage, no resonance
+          const sb = e.strikeBox && e.strikeBox();
+          if (sb && BC.overlap(hb, sb)) { p.hitSet.add(e); e.struck(p, mi, hb); }
+          continue;
+        }
+        if (!e.hurtbox) continue;
         const hu = e.hurtbox();
         if (!hu || !BC.overlap(hb, hu)) continue;
         p.hitSet.add(e);
@@ -217,8 +226,12 @@
       const prog = this.game.prog;
       const W = BC.WEAPONS[p.form];
       const from = BC.sign(e.b.x - p.b.x) || p.face;
-      // guard (shields) blocks frontal light hits
-      if (e.guarding && e.guarding(p, mi)) {
+      // guard (shields) blocks frontal light hits; guard-breaking skills (breakGuard) go through and
+      // crack the guard instead
+      if (mi.breakGuard && e.def && e.def.guard && !e.shieldBroken && e.postureDmg && BC.sign(p.b.x - e.b.x) === e.face) {
+        e.postureDmg(W.post * mi.post * 0.8, p);
+        this.event('guard_break', { x: e.b.x - from * 6, y: e.b.y - e.b.h * 0.6, dir: from });
+      } else if (e.guarding && e.guarding(p, mi)) {
         const post = W.post * mi.post * 0.8;
         e.postureDmg(post, p);
         this.hitstop = Math.max(this.hitstop, 3);
@@ -238,7 +251,7 @@
       if (mi.pogo) { p.b.vy = -5.8; p.airDodge = 1; this.event('pogo', { x: p.b.x, y: p.b.y }); }
       const cx = BC.clamp(p.b.x + p.face * 18, e.b.x - e.b.w / 2, e.b.x + e.b.w / 2);
       const cy = BC.clamp(hb[1] + hb[3] / 2, e.b.y - e.b.h, e.b.y - 4);
-      this.event('hit', { x: cx, y: cy, dir: from, dmg, heavy: !!mi.heavyHit, kill: res === 'killed', target: e, mat: e.mat || 'flesh' });
+      this.event('hit', { x: cx, y: cy, dir: from, dmg, heavy: !!mi.heavyHit, kill: res === 'killed', target: e, mat: e.mat || 'flesh', skill: p.state === 'skill' || !!mi.skill });
       if (res === 'killed') {
         p.stats.kills++;
         p.gainRes(e.elite ? 15 : 6);

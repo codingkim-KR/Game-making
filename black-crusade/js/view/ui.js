@@ -18,6 +18,9 @@
       this.prompt = this.add.bitmapText(0, 0, this.font9, '', 12).setOrigin(0.5, 1).setTint(0xf0e8d0).setVisible(false);
       this.lvlSh = this.add.bitmapText(11, 27, this.font9, '', 12).setTint(0x0a0810).setAlpha(0.8);
       this.lvlTxt = this.add.bitmapText(10, 26, this.font9, '', 12).setTint(0xe8dfc8);
+      this.altTxt = this.add.bitmapText(0, 0, this.font9, '', 12).setTint(0xa89c86);
+      this.slotKeys = [0, 1].map(() => this.add.bitmapText(0, 0, this.font9, '', 12).setOrigin(0.5, 0).setTint(0xcfc6b0));
+      this.slotFlash = [0, 0];
       this.coinSh = this.add.bitmapText(VW - 7, 9, this.font9, '', 12).setOrigin(1, 0).setTint(0x0a0810).setAlpha(0.8);
       this.coinTxt = this.add.bitmapText(VW - 8, 8, this.font9, '', 12).setOrigin(1, 0).setTint(0xe6c065);
       this.bossName = this.add.bitmapText(VW / 2, VH - 30, this.font9, '', 12).setOrigin(0, 1).setTint(0xe8dcc0).setVisible(false);
@@ -74,11 +77,12 @@
       switch (e.type) {
         case 'level': this.toast('레벨 상승 · Lv ' + e.level, 0xe6c065); break;
         case 'pickup': {
-          const nm = e.name || { coin: '은화', shard: '성흔 조각', life: '생명의 조각', flask: '회복약 병' }[e.item] || e.item;
+          const nm = e.name || { coin: '은화', shard: '성검 조각', life: '생명의 조각', flask: '회복약 병', fragment: '전승 파편' }[e.item] || e.item;
           this.toast(nm + (e.amount > 1 ? ' ×' + e.amount : '') + ' 획득', 0xf2ecdc);
           break;
         }
         case 'bark': if (e.text) this.bark(e.who, e.text, e.t); break;
+        case 'skill_no': if (e.slot != null) this.slotFlash[e.slot] = 320; break;
       }
     }
     // a short line spoken over an entity's head (combat barks); one per speaker
@@ -134,6 +138,9 @@
         const o = this.toasts[i]; o.age += delta;
         const al = o.age < 200 ? o.age / 200 : o.age > 2200 ? Math.max(0, (2600 - o.age) / 400) : 1;
         o.t.setAlpha(al).setY(VH - 58 - (this.toasts.length - 1 - i) * 13 - Math.min(4, o.age / 60));
+        // a faint backing strip keeps a toast readable over busy scenery and crowds
+        const tw = o.t.width;
+        ag.fillStyle(0x0a0810, 0.5 * al); ag.fillRect(Math.round(VW / 2 - tw / 2 - 6), Math.round(o.t.y - 6), Math.round(tw + 12), 12);
         if (o.age > 2600) { o.t.destroy(); this.toasts.splice(i, 1); }
       }
       // death caption
@@ -171,7 +178,7 @@
       }
       const ha = this.story && this.story.hideHud ? 0 : 1;
       this.hudAlpha += (ha - this.hudAlpha) * 0.15;
-      if (this.hudAlpha < 0.02) { this.lvlTxt.setVisible(false); this.lvlSh.setVisible(false); this.coinTxt.setVisible(false); this.coinSh.setVisible(false); this.bossName.setVisible(false); return; }
+      if (this.hudAlpha < 0.02) { this.lvlTxt.setVisible(false); this.lvlSh.setVisible(false); this.coinTxt.setVisible(false); this.coinSh.setVisible(false); this.bossName.setVisible(false); this.altTxt.setVisible(false); for (const t of this.slotKeys) t.setVisible(false); return; }
       const A = this.hudAlpha;
       // health
       const x = 10, y = 10, wmax = 90 + Math.min(60, (p.hpMax - 120) * 0.5);
@@ -199,6 +206,16 @@
       const lx = x + p.prog.flaskMax * 8 + 4, ly = y + 16;
       this.lvlTxt.setVisible(true).setAlpha(A).setPosition(lx, ly).setText(lvT);
       this.lvlSh.setVisible(true).setAlpha(A * 0.8).setPosition(lx + 1, ly + 1).setText(lvT);
+      // the other prepared form (R swaps)
+      const forms = p.prog.forms || [], other = forms.length > 1 && p.prog.abilities.swap ? forms[(forms.indexOf(p.form) + 1) % forms.length] : null;
+      if (other && BC.WEAPONS[other]) {
+        const keys = BC.KEYNAME && BC.KEYNAME[BC.input.device === 'pad' ? 'pad' : 'kb'];
+        this.altTxt.setVisible(true).setAlpha(A).setPosition(lx + this.lvlTxt.width + 6, ly).setText((keys && keys.swap || 'R') + ' ' + BC.WEAPONS[other].name);
+        g.fillStyle(0x0c0a10, 0.45 * A); g.fillRect(Math.round(this.altTxt.x) - 3, ly + 1, Math.round(this.altTxt.width) + 6, 10);
+      } else this.altTxt.setVisible(false);
+      // the skill slots sit right of the health bar and clear of the level / form text (their key labels hang below)
+      const textEnd = this.altTxt.visible ? this.altTxt.x + this.altTxt.width : lx + this.lvlTxt.width;
+      this.drawSkillSlots(g, p, x, y, rw, A, delta, Math.max(x + wmax + 8, Math.ceil(textEnd) + 4));
       const ct = '◆ ' + (p.prog.coin || 0);
       this.coinTxt.setVisible(true).setAlpha(A).setText(ct);
       this.coinSh.setVisible(true).setAlpha(A * 0.8).setText(ct);
@@ -217,6 +234,91 @@
         }
         this.bossName.setText(boss.def.name || '').setPosition(bx, by - 3).setVisible(true).setAlpha(A);
       } else this.bossName.setVisible(false);
+    }
+
+    // resonance skills: Q / E slots right of the resonance bar (cooldown sweep, cost notches on the bar)
+    drawSkillSlots(g, p, x, y, rw, A, delta, x0) {
+      const ab = p.prog.abilities, sk = p.prog.skills || [];
+      if (!ab.skills || !BC.SKILLS) { for (const t of this.slotKeys) t.setVisible(false); return; }
+      const keys = BC.KEYNAME[BC.input.device === 'pad' ? 'pad' : 'kb'];
+      for (let i = 0; i < 2; i++) {
+        const def = sk[i] && BC.SKILLS[sk[i]], sx = (x0 != null ? x0 : x + rw + 8) + i * 19, sy = y - 2, S = 16;
+        if (this.slotFlash[i] > 0) this.slotFlash[i] -= delta;
+        g.fillStyle(0x0c0a10, 0.8 * A); g.fillRect(sx, sy, S, S);
+        const ready = def && p.skillCd[i] <= 0 && p.res >= def.cost;
+        g.lineStyle(1, this.slotFlash[i] > 0 ? 0xc83a3a : ready ? 0xe6c065 : 0x5a5450, A); g.strokeRect(sx + 0.5, sy + 0.5, S - 1, S - 1);
+        if (def) {
+          const col = BC.LINEAGES[def.lineage] ? BC.LINEAGES[def.lineage].col : 0xe6c065;
+          this.skillIcon(g, def.id, sx + S / 2, sy + S / 2, ready ? col : 0x6a6470, A);
+          if (p.skillCd[i] > 0) { const k = p.skillCd[i] / (def.cd * 60); g.fillStyle(0x07060a, 0.65 * A); g.fillRect(sx + 1, sy + 1, S - 2, Math.round((S - 2) * k)); }
+          // cost notch on the resonance bar
+          g.fillStyle(ready ? 0xf6efdc : 0x8a8070, A); g.fillRect(x + Math.round(rw * def.cost / 100) - 1, y + 7, 2, 2);
+        }
+        const kl = this.slotKeys[i].setVisible(true).setAlpha(A * (def ? 1 : 0.5)).setPosition(sx + S / 2, sy + S + 1).setText(i === 0 ? keys.s1 : keys.s2);
+        g.fillStyle(0x0c0a10, 0.6 * A); g.fillRect(Math.round(sx + S / 2 - kl.width / 2) - 3, sy + S + 1, Math.round(kl.width) + 6, 10);
+      }
+    }
+    skillIcon(g, id, cx, cy, col, A) {
+      g.fillStyle(col, A); g.lineStyle(1, col, A);
+      switch (id) {
+        case 'breach': g.fillRect(cx - 5, cy - 1, 7, 2); g.fillTriangle(cx + 1, cy - 4, cx + 1, cy + 4, cx + 6, cy); break;
+        case 'quake': g.fillRect(cx - 6, cy + 4, 12, 1); g.fillTriangle(cx - 5, cy + 4, cx - 2, cy + 4, cx - 3.5, cy - 2); g.fillTriangle(cx + 2, cy + 4, cx + 5, cy + 4, cx + 3.5, cy - 2); g.fillRect(cx - 1, cy - 5, 2, 8); break;
+        case 'rise': g.fillRect(cx - 1, cy - 2, 2, 8); g.fillTriangle(cx - 4, cy - 1, cx + 4, cy - 1, cx, cy - 6); break;
+        case 'dive': g.lineBetween(cx - 4, cy - 4, cx + 3, cy + 3); g.fillTriangle(cx + 5, cy + 5, cx, cy + 4, cx + 4, cy); break;
+        case 'stance': g.fillRect(cx - 1, cy - 6, 2, 12); g.strokeCircle(cx, cy, 5); break;
+        case 'mirror': g.fillTriangle(cx - 2, cy - 6, cx + 4, cy, cx - 2, cy + 6); g.fillStyle(0x0c0a10, A); g.fillTriangle(cx - 4, cy - 4, cx + 1, cy, cx - 4, cy + 4); break;
+        default: g.fillRect(cx - 2, cy - 2, 4, 4);
+      }
+    }
+
+    // ---------------------------------------------------------------- choice menus inside stories
+    // story step {menu: spec | fn(world, ui) -> spec}; spec = {title, items: [{label, desc, disabled,
+    // on(world, ui) -> steps | null}], cancel: index (Esc picks it), width}. Steps returned by `on` run next.
+    openChoice(spec) {
+      const w = BC.game.world;
+      const m = typeof spec === 'function' ? spec(w, this) : spec;
+      const items = (m.items || []).filter(Boolean);
+      BC.input.clearUi();
+      const gap = 17, n = items.length, hasDesc = items.some(it => it.desc);
+      const width = m.width || 236;
+      const H = (m.title ? 24 : 8) + n * gap + (hasDesc ? 36 : 6);
+      const dlgOn = this.dlg.visible;
+      const top = Math.round(m.y != null ? m.y : Math.max(8, (dlgOn ? VH - 70 : VH) / 2 - H / 2));
+      const c = { m, items, top, H, width, g: this.add.graphics().setDepth(34) };
+      c.title = m.title ? this.add.bitmapText(VW / 2, top + 7, this.font, m.title, 16).setOrigin(0.5, 0).setTint(0xe6c065).setDepth(36) : null;
+      c.desc = hasDesc ? this.add.bitmapText(VW / 2 - width / 2 + 12, top + H - 33, this.font9, '', 12).setTint(0xcfc6b0).setMaxWidth(width - 24).setDepth(36) : null;
+      c.menu = new BC.Menu(this, items.map(it => ({ label: it.label, disabled: it.disabled, on: () => this.pickChoice(it) })), { y: top + (m.title ? 32 : 14), gap, depth: 36 });
+      if (m.start != null) c.menu.i = m.start;
+      this.choice = c;
+      this.drawChoice();
+    }
+    drawChoice() {
+      const c = this.choice; if (!c) return;
+      c.g.clear();
+      BC.drawFrame(c.g, VW / 2 - c.width / 2, c.top, c.width, c.H, 0.94);
+      if (c.desc) {
+        const it = c.items[c.menu.i];
+        c.desc.setText(it && it.desc ? it.desc : '');
+        c.g.fillStyle(0x8a7448, 0.6); c.g.fillRect(VW / 2 - c.width / 2 + 10, c.top + c.H - 38, c.width - 20, 1);
+      }
+    }
+    pickChoice(it) {
+      const s = this.story;
+      this.closeChoice();
+      let more = it.on ? it.on(BC.game.world, this) : null;
+      if (typeof more === 'string') more = BC.STORY[more];
+      if (typeof more === 'function') more = more(BC.state, s ? s.ctx : {});
+      if (s && this.story === s) {
+        if (Array.isArray(more) && more.length) s.steps.splice(s.i + 1, 0, ...more.filter(Boolean));
+        this.nextStep();
+      }
+    }
+    closeChoice() {
+      const c = this.choice; if (!c) return;
+      this.choice = null;
+      c.menu.destroy(); c.g.destroy();
+      if (c.title) c.title.destroy();
+      if (c.desc) c.desc.destroy();
     }
 
     // ---------------------------------------------------------------- pause menu
@@ -375,6 +477,10 @@
       if (st.freeze !== undefined) s.freeze = !!st.freeze;
       if (st.say) this.showLine(st.who || '', st.say);
       else this.dlg.setVisible(false);
+      if (st.menu) {   // a choice: the line (if any) shows at once and the panel waits for a pick
+        if (st.say) { s.typing = false; this.dlgText.setText(s.full); this.dlgArrow.setVisible(false); }
+        this.openChoice(st.menu);
+      }
       if (st.letterbox != null) s.letterbox = st.letterbox;
       if (st.hud != null) s.hideHud = !st.hud;
       if (st.wait) s.wait = st.wait;
@@ -403,6 +509,14 @@
     runStory(delta) {
       const s = this.story, st = s.cur, inp = BC.input;
       s.t += delta;
+      if (st && st.menu) {
+        const c = this.choice;
+        if (!c) return;
+        this.drawChoice();
+        const r = c.menu.update(delta);
+        if (r === 'back' && this.choice === c && c.m.cancel != null && c.items[c.m.cancel]) { BC.audio.ui('back'); this.pickChoice(c.items[c.m.cancel]); }
+        return;
+      }
       const adv = inp.ui('ok') || inp.ui('atk') || inp.ui('jump') || inp.ui('act');
       if (st && st.cap) {
         s.capT += delta;
@@ -441,6 +555,7 @@
     }
     endStory() {
       const s = this.story;
+      this.closeChoice();
       this.story = null;
       this.dlg.setVisible(false);
       const gs = BC.game, w = gs.world;

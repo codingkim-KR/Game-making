@@ -281,3 +281,162 @@ def cluster(m, beat, midis, dur_beats, vel=0.25, body='cello', rev=0.5, send=Non
         x = bowed(440.0 * 2 ** ((mm - 69) / 12), m.sec(dur_beats), vel, voices=3, attack=attack, release=release,
                   body=body, bright=bright, vib=0.002, kind=kind)
         m.add(x, beat, pan=(i / max(1, k - 1) * 2 - 1) * 0.6, rev=rev, send=send, human=0.02)
+
+
+# ====================================================================== third batch (appended; nothing above changed)
+# forge: steam hiss bursts, sledge hammer on iron, whip crack; strings: col legno battuto (section); chains as
+# percussion (slap / drag); cave water drips; marimba + bass marimba bars; a grand piano (paired strings, stretched
+# partials, two-stage decay, damper); a long collapse rumble.
+from orch import anvil, boom
+
+
+def steam(dur=1.0, vel=0.6, bright=1.0, whistle=0.0):
+    """a burst of steam from a valve: hard hiss onset, the band sinking as the pressure drops, sputter, opt. whistle"""
+    n, t = _t(dur + 0.35)
+    att = 1 - np.exp(-t / 0.005)
+    dec = np.exp(-t / (dur * 0.42))
+    fc = 4800 * bright * (0.5 + 0.5 * np.exp(-t / (dur * 0.6)))
+    x = tv_filter(noise(n), fc, q=0.8, kind='bp', block=128) * 1.1
+    x += hp(noise(n), 6000) * 0.4 + bp(noise(n), 900, 2500) * 0.25
+    x *= 1 + 0.3 * np.clip(smooth_noise(n, 22), -1.5, 1.5)
+    y = x * att * dec
+    if whistle:
+        f = 2100 * bright * (0.93 + 0.07 * np.exp(-t / 0.25))
+        y += np.sin(2 * np.pi * np.cumsum(f) / SR) * att * dec * whistle * 0.12
+    return tailfade(y, 0.25) * vel * 0.22
+
+
+def hammer(vel=0.8, f=980, length=1.4, thud=1.0):
+    """a sledge hammer on iron over the anvil: a dull blow under the clang"""
+    x = anvil(f, vel * 0.75, length)
+    n = len(x)
+    t = np.arange(n) / SR
+    x += np.sin(2 * np.pi * np.cumsum(62 + 110 * np.exp(-t / 0.018)) / SR) * np.exp(-t / 0.1) * 0.6 * vel * thud
+    x += lp(noise(n), 1100) * np.exp(-t / 0.012) * 0.45 * vel * thud
+    return x * 0.75
+
+
+def whip(vel=0.7):
+    """a whip: the swing, then the crack of the tip"""
+    n, t = _t(0.55)
+    up = np.clip(t / 0.17, 0, 1)
+    sw = tv_filter(noise(n), 500 + 2800 * up ** 2, q=0.9, kind='bp', block=32) * up ** 2 * (t < 0.18)
+    i = int(0.175 * SR)
+    m = n - i
+    tt = np.arange(m) / SR
+    cr = np.zeros(n)
+    cr[i:] = hp(noise(m), 1800) * np.exp(-tt / 0.005) * 1.8 + bp(noise(m), 350, 2400) * np.exp(-tt / 0.03) * 0.45
+    return tailfade(sw * 0.3 + cr, 0.3) * vel * 0.12
+
+
+def col_legno(f, dur=0.2, vel=0.6, voices=3, body='violin', width=0.5):
+    """col legno battuto (section): the wood of the bow strikes the string - dry knock + a short pitched ring -> stereo"""
+    n, t = _t(0.4)
+    out = np.zeros((2, n))
+    for v in range(voices):
+        fr0 = f * 2 ** (orch.R.uniform(-10, 10) / 1200)
+        x = np.zeros(n)
+        for k, a in ((1, 1.0), (2, 0.6), (3, 0.42), (4, 0.3), (5, 0.2), (6, 0.14), (7, 0.08)):
+            fr = fr0 * k * (1 + 0.0006 * k * k)
+            if fr < SR * 0.45:
+                x += a * np.sin(2 * np.pi * fr * t + orch.R.uniform(0, 6.28)) * np.exp(-t / (0.07 / (1 + 0.35 * k)))
+        x += bp(noise(n), 1800, 8000) * np.exp(-t / 0.0035) * 0.9 + lp(noise(n), 900) * np.exp(-t / 0.006) * 0.45
+        x = np.roll(x * (1 - np.exp(-t / 0.0004)), int(orch.R.uniform(0, 0.012) * SR))
+        p = 0 if voices == 1 else (v / (voices - 1) * 2 - 1) * width
+        out += pan2(x, p)
+    out = body_eq(out / math.sqrt(voices), body)
+    return tailfade(out, 0.3) * vel * 0.25
+
+
+def chain_hit(vel=0.7, heavy=1.0, length=0.7):
+    """a length of chain slapped down as percussion: a dull thud and a spray of link jingles"""
+    n, t = _t(length)
+    x = np.zeros(n)
+    for i in range(int(9 + 9 * heavy)):
+        at = orch.R.uniform(0, 1) ** 1.7 * 0.06 * (1 + heavy)
+        mixat(x, metal(orch.R.uniform(1700, 4300), orch.R.uniform(0.25, 0.85), 0.16, decay=orch.R.uniform(0.015, 0.045),
+                       ratios=(1, 1.6, 2.4, 3.1), amps=[1, 0.6, 0.4, 0.2], strike=0.5), at)
+    x += lp(noise(n), 650) * np.exp(-t / 0.02) * 0.9 * heavy
+    x += np.sin(2 * np.pi * np.cumsum(85 + 90 * np.exp(-t / 0.012)) / SR) * np.exp(-t / 0.05) * 0.55 * heavy
+    return tailfade(x * (1 - np.exp(-t / 0.0005)), 0.3) * vel * 0.4
+
+
+def chain_drag(dur=2.0, vel=0.5, density=28.0):
+    """a chain dragged over stone: an irregular stream of link clinks over a scrape"""
+    n, t = _t(dur + 0.2)
+    x = np.zeros(n)
+    k = int(dur * density)
+    for i in range(k):
+        at = orch.R.uniform(0, dur)
+        mixat(x, metal(orch.R.uniform(1900, 4000), orch.R.uniform(0.1, 0.5), 0.12, decay=orch.R.uniform(0.01, 0.03),
+                       ratios=(1, 1.6, 2.4), amps=[1, 0.5, 0.3], strike=0.6), at)
+    e = np.sin(np.pi * np.clip(t / dur, 0, 1)) ** 0.6
+    x += bp(noise(n), 300, 1800) * (0.5 + 0.5 * np.clip(smooth_noise(n, 9), -1, 1)) * 0.12
+    return tailfade(x * e, 0.2) * vel * 0.6
+
+
+def drip(f=1300, vel=0.5, rise=1.2, dec=0.03):
+    """a water drop falling into a pool: a tiny tick, then the bubble's rising 'plink'"""
+    n, t = _t(0.4)
+    fr = f * (1 + rise * (1 - np.exp(-t / 0.03)))
+    x = np.sin(2 * np.pi * np.cumsum(fr) / SR) * np.exp(-t / dec) * (1 - np.exp(-t / 0.0012))
+    x += bp(noise(n), 2500, 9000) * np.exp(-t / 0.001) * 0.2
+    return tailfade(x, 0.3) * vel * 0.5
+
+
+def marimba(f, dur=1.0, vel=0.6, hard=0.5):
+    """rosewood bar over a tube resonator: fundamental + tuned 4th and 10th partials, soft yarn mallet"""
+    dec = 0.75 * (262.0 / max(f, 50.0)) ** 0.55
+    n, t = _t(min(4.0, dec * 4.5 + 0.1))
+    ph = orch.R.uniform(0, 6.28)
+    x = np.sin(2 * np.pi * f * t + ph) * (0.75 * np.exp(-t / dec) + 0.25 * np.exp(-t / (dec * 1.8)) * (1 - np.exp(-t / 0.03)))
+    if f * 3.99 < SR * 0.45:
+        x += 0.32 * hard * np.sin(2 * np.pi * f * 3.99 * t + orch.R.uniform(0, 6.28)) * np.exp(-t / (dec * 0.16))
+    if f * 9.8 < SR * 0.45:
+        x += 0.1 * hard * np.sin(2 * np.pi * f * 9.8 * t + orch.R.uniform(0, 6.28)) * np.exp(-t / (dec * 0.05))
+    x += lp(noise(n), 1200 + 3500 * hard) * np.exp(-t / 0.003) * 0.12 * (0.4 + hard)
+    return tailfade(x * (1 - np.exp(-t / 0.0012)), 0.3) * vel * 0.42
+
+
+def grand(f, dur, vel=0.6, bright=1.0, pedal=0.0):
+    """grand piano: two slightly detuned strings with stretched partials, prompt + after-sound decay, hammer knock,
+    damper at the key release (pedal = extra seconds of ring) -> stereo (bass left, treble right)"""
+    m = 69 + 12 * math.log2(f / 440.0)
+    B = 0.00012 * 2 ** ((m - 48) / 18)
+    d_after = 9.0 * (261.6 / f) ** 0.62
+    d_prompt = 1.1 * (261.6 / f) ** 0.5
+    hold = dur + pedal
+    n, t = _t(min(hold + 1.2, d_after * 1.2 + 0.2))
+    p_ = 1.9 - 0.7 * vel * bright
+    out = np.zeros(n)
+    K = int(min(24, (SR * 0.42) / f))
+    for k in range(1, K + 1):
+        fk = f * k * math.sqrt(1 + B * k * k)
+        if fk > 9000 * (0.6 + 0.6 * bright):
+            break
+        a = 1 / k ** p_ * (1 if k % 8 else 0.3)
+        dp = d_prompt / (1 + 0.35 * (k - 1))
+        da = d_after / (1 + 0.5 * (k - 1))
+        e = 0.62 * np.exp(-t / dp) + 0.38 * np.exp(-t / da)
+        ph = orch.R.uniform(0, 6.28)                       # both strings struck together: same phase, slow beating
+        for s in (-1, 1):
+            out += 0.5 * a * e * np.sin(2 * np.pi * fk * (1 + s * 0.00025) * t + ph)
+    out *= 1 - np.exp(-t / 0.0015)
+    out += lp(noise(n), 500 + 1500 * vel) * np.exp(-t / 0.008) * 0.06 * vel                 # hammer knock
+    out += bp(noise(n), 2000, 6000) * np.exp(-t / 0.002) * 0.02 * vel * bright
+    if m < 89:
+        rel = int(SR * hold)
+        if rel < n:
+            out[rel:] *= np.exp(-np.arange(n - rel) / (SR * 0.11))
+    out = tailfade(out, 0.15)
+    pan = float(np.clip((m - 64) / 40.0, -0.5, 0.5))
+    return pan2(out, pan) * vel * 0.3
+
+
+def rumble(dur, vel=0.6, lo=25, hi=160):
+    """a long low rumble (masonry giving way far off): swelling sub noise with slow surges"""
+    n, t = _t(dur)
+    x = bp(noise(n), lo, hi, 2) * (0.6 + 0.4 * np.clip(smooth_noise(n, 1.5), -1, 1.5))
+    x += bp(noise(n), 150, 900) * 0.25 * np.clip(smooth_noise(n, 4), 0, 2)
+    e = np.sin(np.pi * np.clip(t / dur, 0, 1)) ** 0.8
+    return tailfade(x * e, 0.2) * vel * 0.9

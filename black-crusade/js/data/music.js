@@ -32,5 +32,13 @@ BC.MUSIC = {
   boss_king: { file: 'assets/music/boss_king.mp3', loop: [0.250000, 88.250000], gain: 1.000, title: '왕실의 마지막 성전' },
   boss_azel: { file: 'assets/music/boss_azel.mp3', loop: [0.250000, 80.250000], gain: 1.000, title: '최초의 용사' },
   ending_keep: { file: 'assets/music/ending_keep.mp3', loop: [0.250000, 90.250000], gain: 1.000, title: '다음 서약' },
-  ending_destroy: { file: 'assets/music/ending_destroy.mp3', loop: [0.250000, 90.250000], gain: 1.000, title: '무너진 도시의 아침' }
+  ending_destroy: { file: 'assets/music/ending_destroy.mp3', loop: [0.250000, 90.250000], gain: 1.000, title: '무너진 도시의 아침' },
+  boss_hagen: { file: 'assets/music/boss_hagen.mp3', loop: [0.250000, 82.750000], gain: 0.989, title: '권양주 하겐' },
+  boss_warden: { file: 'assets/music/boss_warden.mp3', loop: [0.250000, 80.250000], gain: 1.000, title: '장부의 감시관' },
+  boss_garrick: { file: 'assets/music/boss_garrick.mp3', loop: [0.250000, 87.522721], gain: 1.000, title: '잿빛 성채의 가릭' },
+  blackvein_mine: { file: 'assets/music/blackvein_mine.mp3', loop: [0.250000, 96.250000], gain: 1.000, title: '흑맥광산' },
+  salt_lake: { file: 'assets/music/salt_lake.mp3', loop: [0.250000, 88.945646], gain: 1.000, title: '염호 나루' },
+  lockdown: { file: 'assets/music/lockdown.mp3', loop: [0.250000, 92.557687], gain: 1.000, title: '봉쇄된 수도' },
+  evacuation: { file: 'assets/music/evacuation.mp3', loop: [0.250000, 74.096145], gain: 1.000, title: '무너지는 수도' },
+  credits: { file: 'assets/music/credits.mp3', loop: [0.250000, 144.250000], gain: 1.000, title: '크레디트' }
 };

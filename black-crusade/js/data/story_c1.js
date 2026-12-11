@@ -257,8 +257,10 @@
     { who: '에른', say: '...왜 고개를 숙인 모습으로 남겼을까.' },
   ];
   S.c1_mural = [
-    { who: N, say: '오래된 벽화. 해를 등진 왕이 잔을 높이 들고, 그 앞에 기사들이 줄지어 무릎을 꿇었다.' },
-    { who: N, say: '맨 끝의 기사 하나만 등을 돌리고 있다. 얼굴은 덧칠에 가려 보이지 않는다.' },
+    { who: N, say: '오래된 벽화. 늙은 왕이 성배를 받쳐 들고, 성배의 빛이 어린 왕자의 이마로 흘러든다.' },
+    { who: N, say: '성배 아래에는 거꾸로 선 도시가 그려져 있다. 지붕도 탑도 모두 아래를 향했다.' },
+    { who: N, say: '명판: 「선왕의 축복과 지하의 마왕 봉인」' },
+    { who: '에른', say: '...학당에서 배운 그대로네. 축복과 봉인.' },
   ];
   S.c1_royal = [
     { letterbox: true, hud: false, music: 'ceremony', fade: 1 },
@@ -502,11 +504,13 @@
     { wait: 900 },
     { cap: '1장 · 회색문 수복 — 끝', capT: 3200 },
     { flag: 'c1_done', do: w => { if (w.game.saveNow) w.game.saveNow(); } },
-    { cap: '2장 · 성검 수여 — 제작 중', capT: 3600 },
+    { do: w => { if (BC.STORY.c2_travel) w.startStory('c2_travel'); } },   // chapter 2 (story_c2.js)
     { face: 'player', dir: 1 },
     { letterbox: false, hud: true },
   ];
-  S.c1_captain = S.c1_captain_after = [{ who: '수비대장', say: '성검 수여식은 왕궁 대성당에서 열린다오. 로웬 경이 먼저 가 있을 거요.' }];
+  S.c1_captain = S.c1_captain_after = st => st.flags.sword_granted
+    ? [{ who: '수비대장', say: '기사 에른. 회색문은 우리가 지키겠소. 홍로성 쪽을 부탁하오.' }]
+    : [{ who: '수비대장', say: '성검 수여식은 왕궁 안뜰에서 열린다오. 왕도로 가는 수레가 문 앞에 있소.' }];
   S.c1_inner_soldier = [{ who: '수비병', say: '깃발이 내려가자마자 저놈들 다 흩어졌어. 후보생 덕이야!' }];
   S.c1_inner_ref = [{ who: '피난민', say: '덕분에 살았어요. 수레도, 아이들도 전부요.' }];
   S.c1_inner_child = st => (st.prog.items && st.prog.items.raul_knot)

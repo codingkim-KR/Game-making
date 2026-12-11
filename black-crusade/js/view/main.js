@@ -15,7 +15,7 @@
       v: 1, cycle: 1, room: BC.startRoom(), flags: {}, rests: {}, taken: {}, broken: {}, visited: {}, respawn: null, playT: 0,
       prog: {
         hero: 'erne', form: 'long', forms: ['long'], level: 1, exp: 0, coin: 0, upgrade: 0, shards: 0, lifeShards: 0,
-        flaskMax: 3, flasks: 3, res: 0, abilities: { wall: true, swap: false, skills: false }, skills: [null, null], bonus: {}, items: {},
+        flaskMax: 3, flasks: 3, res: 0, abilities: { wall: true, swap: false, skills: false }, skills: [null, null], skillsOwned: [], fragments: 0, lineage: null, bonus: {}, items: {},
       },
     };
   };

@@ -1,0 +1,19 @@
+{
+ "id": "blackvein_mine",
+ "title": "흑맥광산",
+ "loop": [
+  0.25,
+  96.25
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -2.2,
+ "raw_peak": 2.33,
+ "raw_lufs": -11.67,
+ "duration": 96.888,
+ "bytes": 1550672,
+ "seam_maxdiff": 0.00806,
+ "seam_step": 0.00365,
+ "median_step": 0.00479,
+ "render_s": 36.1
+}

@@ -361,7 +361,11 @@
     return {
       world, rest: true, b: new BC.Body(x, y, 16, 32), face: 1, sheet: sp.sheet || 'props', anim: 'altar', animT: 0, id: sp.id || (world.room.id + ':rest'), reach: 28, tag: sp.tag,
       get lit() { return !!(world.game.rests && world.game.rests[this.id]); },
-      interact() { world.rest(this); },
+      // with the holy sword the altar opens its menu (rest / resonance skills / form pair: BC.C2.altarMenu)
+      interact() {
+        if (world.game.flags.sword_granted && BC.C2 && BC.C2.altarMenu) world.startStory([{ menu: w => BC.C2.altarMenu(w, this) }], { altar: this });
+        else world.rest(this);
+      },
       tick() { this.animT++; },
     };
   }

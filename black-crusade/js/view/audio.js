@@ -346,9 +346,18 @@
       case 'heal': play('heal', e); break;
       case 'hurt': play('hurt', e, { vol: e.hazard ? 0.8 : 1 }); if (A.cur) A.duck(0.35, 0.5); break;
       case 'die': A.loop('charge', null, { fadeOut: 0.05 }); play('death', e); break;
-      case 'skill': play('resonance_skill', e); break;
+      // resonance skills: skill_<id> when the music/sfx table has it, else the generic resonance sound
+      case 'skill': play(pick('skill_' + e.id, 'resonance_skill'), e); break;
+      case 'skill_fx':
+        if (e.kind === 'slam') play(pick('skill_quake_hit', 'ground_crack', 'break_wall'), e, { vol: 0.9 });
+        else if (e.kind === 'impact') play(pick('skill_dive_hit', 'land_heavy'), e);
+        else if (e.kind === 'beam') play(pick('skill_beam', 'whoosh_big'), e, { vol: 0.8, rate: e.power > 1 ? 0.9 : 1.1 });
+        else if (e.kind === 'dash') play(pick('skill_dash', 'whoosh_big'), e, { vol: 0.7 });
+        else if (e.kind === 'counter') play(pick('skill_counter', 'parry'), e, { vol: 0.8, rate: 0.9 });
+        break;
       case 'skill_no': A.sfx('ui_back', { vol: 0.5 }); break;
-      case 'swap': play('block', e, { vol: 0.4, rate: 1.5 }); break;
+      case 'swap': play(pick('form_swap', 'block'), e, A.has('form_swap') ? { vol: 0.8 } : { vol: 0.4, rate: e.form === 'great' ? 1.1 : 1.6 }); break;
+      case 'guard_break': play(pick('shield_bash', 'block'), e, { rate: 0.85 }); play('posture_break', e, { vol: 0.6 }); break;
       // ---- contact
       case 'hit': {
         const mat = e.mat || 'flesh';
@@ -400,13 +409,17 @@
       case 'pickup': play(e.item === 'coin' ? 'pickup_coin' : 'pickup_item', e); break;
       case 'rest': play('rest_bell', e, { jitter: 0 }); play(pick('rest_ignite'), e, { vol: 0.7 }); break;
       case 'door': play(pick(e.slam ? 'door_slam' : 'door_heavy', 'door_heavy'), e); break;
-      case 'lever': play('lever', e); break;
-      case 'bell': play(pick(e.small ? 'bell_small' : 'bell_toll', 'rest_bell'), e, { vol: e.vol || 1, jitter: 0 }); break;
+      case 'lever': play(e.kind === 'valve' || e.kind === 'wheel' ? pick('valve_turn', 'lever') : 'lever', e); break;
+      case 'steam': play(pick('steam_burst', 'steam_hiss'), e, { vol: 0.8 }); break;
+      case 'lift': if (e.start) play(pick('lift_start', 'chain_rattle', 'lift_stop'), e, { vol: 0.5, rate: A.has('lift_start') || A.has('chain_rattle') ? 1 : 1.15 }); else if (e.stop) play(pick('lift_stop', 'lever'), e, A.has('lift_stop') ? { vol: 0.6 } : { vol: 0.4, rate: 0.8 }); break;
+      case 'shutter': play(pick('gate_close', 'door_slam', 'door_heavy'), e, { vol: 0.8 }); break;
+      case 'stun': break;
+      case 'bell': play(e.small ? pick('bell_small', 'rest_bell') : pick(e.big ? 'bell_big' : 'bell_toll', 'bell_toll', 'bell_big', 'rest_bell'), e, { vol: e.vol || 1, jitter: 0 }); break;
       case 'sound': play(e.id, e, e.opt); break;
       // ---- boss / set-piece events (content side)
       case 'erupt': play(pick('erupt', 'explosion'), e, { vol: 0.75 }); play('break_wall', e, { vol: 0.5, rate: 0.8 }); break;
       case 'crash': play('break_wall', e); play('explosion', e, { vol: 0.45, rate: 0.85 }); break;
-      case 'gate_open': play(pick('gate_open', 'door_heavy'), e); break;
+      case 'gate_open': if (!e.quiet) play(pick('gate_open', 'door_heavy'), e); break;
       case 'step_big': play(pick('stomp_giant', 'land_heavy'), e, { vol: 0.55, rate: 0.9 }); break;
       case 'tap': play(stepId(), e, { vol: 0.7, rate: 1.1 }); break;
       case 'rattle': play(pick('chain_rattle', 'lever'), e, { vol: 0.45, rate: 1.2 }); break;

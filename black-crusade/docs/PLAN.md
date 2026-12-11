@@ -76,4 +76,14 @@ Update the **Status** list at the end whenever a step lands.
 
 ## Status
 - [x] v0.2 prologue + ch1 published (PR #5)
-- [ ] ch2 systems (forms, skills, forge, infirmary, altar menu) + ceremony
+- [x] ch2 systems: six resonance skills (`js/data/skills.js`, Q/E slots + cooldowns on the HUD, sword
+  beam / floor wave projectiles), two-form pair + R swap flourish, Mare's forge (`c2_forge`: second form,
+  +4 ATK upgrades for coin + 성검 조각, `BC.C2.FORGE`), Iris's infirmary (`c2_infirmary`: +1 flask once),
+  altar menu (휴식 / 공명 기술 / 검 형태), story `{menu}` choice step
+- [x] ch2 content (`js/data/story_c2.js`, `js/data/rooms/c2.js`): travel card, ceremony (Alder, Elian's
+  slip, lineage → first skill), hub free time (forge, infirmary, Rowen's promise + skill drill, market
+  chatter, canon mural), departure with the supply wagon → `c3_pass` door (until it exists: "3장 준비 중"
+  card → title); flow.js ROUTE runs through it
+- [x] mechanisms (`js/sim/mechanisms.js`, spec in its header): lift, lever/valve, shutter gate, steam vent,
+  bell, wind vent, portal; test room `test_mech`
+- [ ] ch3 홍로성 (c3_pass … c3_freed, Hagen)
