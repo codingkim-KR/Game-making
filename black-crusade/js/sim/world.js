@@ -322,6 +322,7 @@
           const old = p.hpMax; p.hpMax = BC.heroHpMax(pr); p.hp += p.hpMax - old; break;
         }
         case 'flask': pr.flaskMax = (pr.flaskMax || 3) + n; p.flasks += n; break;
+        case 'fragment': pr.fragments = (pr.fragments || 0) + n; break;   // 전승 파편: one more skill at an altar
         default: pr.items = pr.items || {}; pr.items[pk.item] = (pr.items[pk.item] || 0) + n;
       }
       pk.dead = true; pk.remove = true;
