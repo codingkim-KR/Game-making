@@ -1,6 +1,7 @@
 // Boss fight bot (headless): checks that each boss can be beaten and roughly how hard it is.
 //   node tools/test/bossbot.js [boss,...] [--god] [--runs N] [--form long|great|rapier] [--level N] [--skill good|avg|poor] [-v]
-// bosses: rowen (c1_ring), morg (c1_g_gateroad), raul (c1_g_towertop)
+// bosses: rowen (c1_ring), morg (c1_g_gateroad), raul (c1_g_towertop), plus every entry chapter data
+// registers in BC.TEST_BOSSES ({ name: { room, start(w), boss(w), won(w), flags? } }).
 //
 // The bot plays like a person, not like the sim: it notices an attack some ticks after the windup
 // starts, needs a reaction time on top of that, and then presses dodge/parry a little before the
@@ -16,7 +17,7 @@ const runs = +(opt('runs') || 6);
 const form = opt('form') || 'long';
 const level = +(opt('level') || 1);
 const skill = opt('skill') || 'good';
-const want = (args[0] && !args[0].startsWith('--')) ? args[0].split(',') : ['rowen', 'morg', 'raul'];
+const wantArg = (args[0] && !args[0].startsWith('--')) ? args[0].split(',') : null;
 const verbose = args.includes('-v');
 
 // recognise: ticks from windup start until the player knows what is coming; react: reaction time;
@@ -29,9 +30,9 @@ const SKILLS = {
 };
 const SK = SKILLS[skill];
 
-function freshState(room) {
+function freshState(room, extraFlags) {
   return {
-    v: 1, cycle: 1, room, flags: { form_chosen: true, seen_morg: true, seen_raul: true, seen_yard: true }, rests: {}, taken: {}, broken: {}, visited: {}, respawn: null, playT: 0,
+    v: 1, cycle: 1, room, flags: Object.assign({ form_chosen: true, seen_morg: true, seen_raul: true, seen_yard: true }, extraFlags || {}), rests: {}, taken: {}, broken: {}, visited: {}, respawn: null, playT: 0,
     prog: { hero: 'erne', form, forms: [form], level, exp: 0, coin: 0, upgrade: 0, shards: 0, lifeShards: 0, flaskMax: 3, flasks: 3, res: 0,
       abilities: { wall: true, swap: false, skills: false }, skills: [null, null], bonus: {}, items: {} },
     startStory() {}, saveNow() {},
@@ -43,12 +44,14 @@ const SETUP = {
   morg: { room: 'c1_g_gateroad', start: w => B.C1.startMorg(w), boss: w => w.findTag('morg'), won: w => w.game.flags.morg_down },
   raul: { room: 'c1_g_towertop', start: w => B.C1.startRaul(w), boss: w => w.findTag('raul'), won: w => w.game.flags.raul_down },
 };
+Object.assign(SETUP, B.TEST_BOSSES || {});
+const want = wantArg || Object.keys(SETUP);
 
 function overlap(a, b) { return a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]; }
 
 function run(name, seed) {
   const S = SETUP[name];
-  const st = freshState(S.room);
+  const st = freshState(S.room, S.flags);
   const w = new B.World(st);
   w.rng = B.rng(seed);
   w.hooks = { story: () => {}, rest: () => {}, dead: () => {}, save: () => {} };

@@ -1,0 +1,79 @@
+# 검은 성전 — production plan (from v0.2)
+
+Working plan for everything after the prologue + chapter 1 (v0.2, artifact
+https://claude.ai/artifact/GZrJE3B7K7NSKSbNzcBYSq). Canon: MJ's story v0.6 (`01_story.md`, Drive id
+12C9-nWixgH3pTjZKAEvQYvm6lPWNWLBl). Boss / monster numbers: `/home/user/bc_src/monsters/data/*.json`.
+Update the **Status** list at the end whenever a step lands.
+
+## Scope (compressed two cycles)
+- Cycle 1 (Erne): ch2 … ch9 + mourning / reversal ending + credits. Every chapter 4–8 rooms.
+- Cycle 2 (Sein): prologue → ch13 + keep / destroy endings, compressed (familiar places return as
+  30-years-later variants or ruins; some chapters merged). New game after the cycle-1 credits.
+- Canon bans (never break): Sein is not Erne reborn/clone/child; Erne never learns the truth on screen;
+  Azel never explains (only the short lines in the canon); the demon king never enters the kingdom;
+  Rowen is not revived and never joins; the keep ending is not happy; Karden says no "I was a hero".
+
+## New systems
+1. **Holy sword (ch2)**: `abilities.swap/skills = true`, `prog.forms = [first, second]` (second picked
+   at Mare's forge, changeable there and at altars), R swaps. Skills `js/data/skills.js` `BC.SKILLS`,
+   cost resonance (0–100), Q/E slots. Three lineages (canon: 방패 돌파 / 공중 추격 / 정밀 반격):
+   - 돌파 `breach` (charging shoulder-cut, big posture dmg, breaks guards) · `quake` (ground slam wave)
+   - 추격 `rise` (rising slash that launches + air dash) · `dive` (air dive thrust)
+   - 응수 `stance` (counter stance: next hit auto-parried + riposte) · `mirror` (parry → sword-beam)
+   First skill of the chosen lineage at the ceremony; others from **전승 파편** (boss drops / hidden).
+2. **Forge / infirmary**: Mare upgrades the sword (`prog.upgrade`, +4 ATK) for coin + 성검 조각 (shard
+   pickups); Iris adds +1 flask (herb items) and records stigma (story only).
+3. **Altar menu**: rest / equip skills / form pair. No fast travel (chapters are linear).
+4. **Mechanisms** (room ents): lift (moving platform on a path), lever/valve (toggles a flag → gates,
+   steam vents), bell (strike: opens / stuns), wind vent (push), hoist basket. Crumble 'x', water '~' exist.
+5. **Cinema** scene for montages (ending 1, keep / destroy endings): region layers + sprites + text,
+   cross-fades, split / overlay, collapse (tilt, debris, shake).
+6. **Cycles**: after the cycle-1 credits the title offers 1회차 / 2회차 (localStorage flag). Cycle 2 =
+   hero `sein`, `state.cycle = 2`, same rooms with `cycle` variants where reused.
+7. **Key items** (menu list): 라울의 가문 문장, 낡은 칼끈 (ch1, read by Garrick), 검은 갑주 조각 (ch4),
+   보호 확인서 사본 (ch5), etc.
+
+## Cycle 1
+| ch | rooms (id prefix) | region / music | enemies (MJ ids) | boss / set piece |
+|---|---|---|---|---|
+| 2 성검 수여 | c1_court ceremony, c2_forge, c2_infirmary, c1_ring (Rowen promise, skill drill), c1_market, c1_citygate depart | K-PAL, K-CIT / ceremony, dawn_city, training | training dummies | holy sword, second form, first skill |
+| 3 홍로성 | c3_pass, c3_yard, c3_lift, c3_mine, c3_valves, c3_quarters, c3_furnace, c3_freed | K-FOR, K-MIN / furnace_keep | K-FOR N01 집행검, N02 슬래그 방패꾼, N04 배기 석궁수, N06 재날개; K-MIN N03 철분 굴돼지 | 하겐 K-FOR-B01 (3 phases, valves strip armour) |
+| 4 도종 수도원 / 첫 경계 | c4_cliff, c4_cloister, c4_belltower, c4_catacomb, c4_observatory, c4_verge, c4_verge2 | K-MON, B-VER / monastery, mirror, karden, azel | K-MON N01 도굴꾼, N03 등롱 차광꾼, N04 뿔양, N05 은날개; B-VER N01 긁개, N02 창수, N04 박쥐 | 카르덴 생존전 B-VER-B01 → bell rings → Azel |
+| 5 밀매길 | c5_threshold, c5_market, c5_hoist, c5_cages, c5_ledger, c5_camp | B-VER, B-MKT / smuggler_road | B-MKT N01 칼잡이, N02 들개, N03 투망꾼, N04 쇠뇌수 | 밀매 감시관 B-MKT-B01; Neb (10) rescued, 보호 확인서; Mare's boundary workshop |
+| 6 소금바람 | c6_field, c6_canal, c6_pier, c6_signal, c6_galley (optional Rota), c6_gate | E-SALT / salt_wind | E-SALT N02 멜꾼, N03 망부, N04 도요(flyer), N05 석궁잔류 | optional 로타 + 단추 (E-SALT-B02 adapted) |
+| 7 잿빛 성채 | c7_terrace, c7_lift, c7_barracks, c7_rampart, c7_hall, c7_exit | E-ASH / ash_fortress | E-ASH N01 사역견, N02 창병, N03 방패병, N04 시위수 | 가릭 E-ASH-B01 (3 phases; reads Raul's crest; dies in the statue's salute) |
+| 8 거울궁 | c8_roof, c8_garden, c8_gallery, c8_mirrors, c8_ante, c8_throne | E-PAL / mirror, karden | E-PAL N01 촛농 시종, N02 판금검사, N03 휘장 창수, N04 성핵 조율자 | 카르덴 E-PAL-B02 (armour → duel → core); Azel "돌아가는 길은 아직 같은가." |
+| 9 귀환과 배신 | c9_landing, c9_parade, c9_infirmary, c9_corridor, c9_grail | K-LAK, K-CIT, K-PAL, H-CORE / return_triumph, betrayal | — | Orik's two pats, sealing, recovery device, sudden death |
+| end | cinema: mourning → succession → reversal → demon Erne born → coronation → credits | grief, reversal | | title, cycle-2 unlock |
+
+## Cycle 2 (compressed)
+| ch | content | regions / music | boss |
+|---|---|---|---|
+| P | Sein's selection; Erne statue + record "서거"; Rowen 59 ("칼을 쥔 손보다 돌아올 길을 먼저 봐라"); king with Elian's face (no apology habit) | K-PAL, K-CIT / dawn_city_30, training | spar with old Rowen |
+| 1 | Grey Gate 30 years on: built-up wall, toll house, memorial, refugees turned away; new commander | K-GAT / grey_gate | new commander (K-GAT-B03 adapted) |
+| 2 | ceremony again (same praise lines), skills | K-PAL / ceremony | — |
+| 3 | monastery + boundary: demon Erne first encounter (B-VER-B01 2nd form), Azel "네 앞의 아이도 끝내 돌아갔지" | K-MON, B-VER / monastery, boss_demon_erne | encounter |
+| 4 | the rescued child's city: Neb 40, the certificate on the wall, ledger theft, hostage device | B-MKT / market_city | 성인 네브 B-MKT-B02 |
+| 5 | record convoy → discarded records (hypothesis); optional ossuary | B-VER, B-TOM / archive | — |
+| 6 | abandoned monastery + salt depot; Mare 64, Lien 42, Bern 61, Doa; medicine route | R-MON / ruins | 무음 종지기 R-MON-B01 |
+| 7 | fallen forge + grey gate lines | R-FOR, R-GAT / ruins | 문턱 수비대장 R-GAT-B01 |
+| 8 | Erne's domain: remnant city → remnant palace | R-CIT, R-PAL / boss_demon_erne | 마왕 에른 R-PAL-B01 (4 phases); Azel "이번에는 무엇을 가지고 돌아갈 셈이지?" |
+| 9 | refuse purification; canal chase; Iris 51's deleted record | H-CAN, H-CIT / chase | — |
+| 10 | Rowen 59 blocks the palace | H-PAL / boss_rowen | 근위대장 로웬 H-PAL-B01; dies after the seal box |
+| 11 | succession archive; 보존회 takes the blueprints | H-ARK / archive | — |
+| 12 | 삼관회 + king | H-CORE / boss_king | H-CORE-B01/B02; warns about Azel |
+| choice | keep → montage (Sein 52 murdered, reversal, Azel's silhouette) / destroy → H-ASH evacuation → Azel boss + core → broken-city morning | H-ASH / ending_keep, boss_azel, ending_destroy | 아젤 H-ASH-B01 |
+
+## Art lists
+- Mobs: one builder per region file (`tools/art/mobs_<region>.py` + `build_mobs_<region>.py`, each writes
+  its own `js/data/anim_mobs_<region>.js`, added to the manifest). Follow docs/ART_BRIEF.md.
+- Bosses: Hagen, Karden (+ armour-broken sheet + core), 밀매 감시관, Rota + 단추, Garrick; cycle 2: new
+  commander, demon Erne (encounter + giant), Neb 40, 종지기, 수비대장, old Rowen combat, king, Azel.
+
+## Tests (keep green)
+`node tools/test/rooms.js` · `node tools/test/bossbot.js <boss>` · `node tools/test/flow.js --turbo 4`
+(extend ROUTE per chapter) · screenshots via `tools/test/tour.js`.
+
+## Status
+- [x] v0.2 prologue + ch1 published (PR #5)
+- [ ] ch2 systems (forms, skills, forge, infirmary, altar menu) + ceremony
