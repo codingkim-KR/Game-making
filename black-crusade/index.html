@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>검은 성전</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #07060a; overflow: hidden; touch-action: none; }
+  #game { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+</style>
+</head>
+<body>
+<div id="game"></div>
+<script src="lib/phaser.min.js"></script>
+<script>
+// scripts are listed once in js/manifest.json (sim + view) and loaded in order
+(function () {
+  var x = new XMLHttpRequest(); x.open('GET', 'js/manifest.json', false); x.send();
+  var m = JSON.parse(x.responseText);
+  var list = m.sim.concat(m.view);
+  (function next(i) {
+    if (i >= list.length) { BC.start(); return; }
+    var s = document.createElement('script'); s.src = list[i]; s.onload = function () { next(i + 1); };
+    document.body.appendChild(s);
+  })(0);
+})();
+</script>
+</body>
+</html>

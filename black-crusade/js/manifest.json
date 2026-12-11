@@ -1,0 +1,20 @@
+{
+  "sim": [
+    "js/core.js",
+    "js/data/anim_knights.js",
+    "js/data/moves.js",
+    "js/sim/room.js",
+    "js/sim/player.js",
+    "js/sim/enemy.js",
+    "js/sim/world.js",
+    "js/data/rooms/test.js"
+  ],
+  "view": [
+    "js/view/input.js",
+    "js/view/anim.js",
+    "js/view/terrain.js",
+    "js/view/game.js",
+    "js/view/ui.js",
+    "js/view/main.js"
+  ]
+}
