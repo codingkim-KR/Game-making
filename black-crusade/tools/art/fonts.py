@@ -1,5 +1,6 @@
 # BDF (Galmuri, OFL) -> BMFont XML + PNG pages for Phaser BitmapText.
-# Charset: ASCII + KS X 1001 Hangul (2,350 common syllables) + punctuation + any extra char used in js/*.js
+# Charset: ASCII + KS X 1001 Hangul (2,350 common syllables) + punctuation + any extra char used in js/**/*.js
+# Re-run after adding story/UI text: python3 tools/art/fonts.py
 import os, re, sys, glob
 from PIL import Image
 
@@ -51,7 +52,7 @@ def charset():
                 pass
     for ch in '…·—–「」『』♪★☆♥♡→←↑↓○●◆◇※~“”‘’《》〈〉！？、。・ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎㅏㅓㅗㅜㅡㅣㅠㅜㅋㅎ':
         cs.add(ord(ch))
-    for path in glob.glob(os.path.join(ROOT, 'js', '*.js')) + glob.glob(os.path.join(ROOT, 'index.html')):
+    for path in glob.glob(os.path.join(ROOT, 'js', '**', '*.js'), recursive=True) + glob.glob(os.path.join(ROOT, 'index.html')):
         txt = open(path, encoding='utf-8').read()
         for ch in txt:
             if ord(ch) > 126:

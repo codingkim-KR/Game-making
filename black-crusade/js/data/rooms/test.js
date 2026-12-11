@@ -1,9 +1,9 @@
-/* test room for engine work */
+/* test room for engine work (rest altar, pickups, props, an NPC with a cutscene, a sparring enemy) */
 'use strict';
 (function (root) {
   const BC = root.BC;
   BC.ROOMS.test = {
-    region: 'K-GAT', music: null, name: '시험장',
+    region: 'K-GAT', music: 'grey_gate', amb: 'wind', area: '시험장 · 회색문', name: '시험장', floor: 'stone',
     map: [
       '############################################################',
       '#..........................................................#',
@@ -18,15 +18,42 @@
       '#..........................................................#',
       '#..................####...........................#........#',
       '#..................#..#...........................#........#',
-      '#.........====.....#..#.......................a...#........#',
-      '#..................#..#..............#######......#.......b1',
-      '#......P...........#..#..............#.....#......#........#',
+      '#.........====.....#..#.......................c...#........#',
+      '#..................#..#..............#######......#.......d1',
+      '#...a..P.....n.....#..#....e.........#.....#..b...#........#',
       '#..................#..#....^^^^......#.....#......#........#',
       '####################..##########################...#########',
       '####################..##########################...#########',
       '####################..##########################...#########',
     ],
-    legend: {},
+    legend: {
+      a: { t: 'rest', id: 'test_rest' },
+      b: { t: 'pickup', item: 'coin', amount: 25, id: 'c1' },
+      c: { t: 'pickup', item: 'shard', id: 's1' },
+      n: { t: 'npc', tag: 'guard', name: '경비병', talk: 'test_talk', face: -1 },
+      e: { t: 'enemy', k: 'test_brute', tag: 'brute' },
+      d: { t: 'pickup', item: 'life', id: 'l1' },
+    },
+    props: [
+      { k: 'banner_ochre', x: 10, y: 14 }, { k: 'barrel', x: 15, y: 16 }, { k: 'crates', x: 16, y: 16 },
+      { k: 'portcullis', x: 30, y: 16 }, { k: 'pennant', x: 40, y: 13 },
+      { k: 'fence', x: 25, y: 16, layer: 'front', sf: 1.25 },
+    ],
     doors: {},
   };
+  BC.ENEMIES.test_brute = BC.ENEMIES.test_brute || {
+    name: '시험용 탈주병', w: 14, h: 42, hp: 80, atk: 14, post: 60, speed: 1.2, keep: 26, sight: 150, exp: 60, coin: 10, mat: 'armor',
+    attacks: [{ id: 'slash', range: [0, 44], box: [4, -40, 34, 36], grade: 'normal', lunge: [[22, 2.4]] }, { id: 'smash', range: [10, 60], box: [4, -46, 44, 46], grade: 'heavy', dmg: 1.5, w: 0.6, lunge: [[24, 3]] }],
+  };
+  BC.STORY.test_talk = [
+    { letterbox: true, hud: false, cam: 'guard', k: 0.08 },
+    { who: '경비병', say: '회색문까지는 아직 멀었소. 칼은 손에 익었소?' },
+    { walk: 'player', dx: 30, speed: 1.1 },
+    { face: 'guard', dir: 'player' },
+    { anim: 'player', name: 'kneel' , wait: 600 },
+    { who: '경비병', say: '조심하시오. 성문 아래엔 짐승이 있소.' },
+    { walk: 'guard', dx: -40, speed: 0.9, nowait: true },
+    { wait: 900 },
+    { cam: null, letterbox: false, hud: true },
+  ];
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -650,6 +650,437 @@ def explosion(v):
     return verb(np.tanh(x * 1.2), 'hall', 0.25, 1.0)
 
 
+# ====================================================================== second batch of effects
+def _bell_partials(f, length, vel=1.0, bright=1.0, decay=1.0):
+    """church-bell partial set with a slower, heavier decay (big bronze) -> mono"""
+    n, t = T(length)
+    P = [(0.25, 0.45, 14.0), (0.5, 0.65, 10.0), (0.6, 0.55, 7.0), (0.75, 0.25, 5.0), (1.0, 1.0, 5.5), (1.26, 0.35, 3.0),
+         (1.34, 0.22, 2.2), (1.5, 0.3, 1.8), (2.0, 0.22, 1.3), (2.51, 0.14 * bright, 0.8), (2.66, 0.11 * bright, 0.7),
+         (3.02, 0.08 * bright, 0.5), (4.07, 0.05 * bright, 0.3)]
+    x = np.zeros(n)
+    for r, a, d in P:
+        fr = f * r
+        if fr > SR * 0.45:
+            continue
+        sp = U(0.15, 0.9)
+        for s in (-0.5, 0.5):
+            x += a * 0.5 * np.sin(2 * np.pi * (fr + s * sp) * t + U(0, 6.28)) * np.exp(-t / (d * decay))
+    return x * vel
+
+
+def bell_toll(v):
+    n, t = T(9.0)
+    x = _bell_partials(hz(43), 9.0, 1.0, 0.9, 1.0)
+    x += _bell_partials(hz(43) * 1.0035, 9.0, 0.35, 0.6, 0.8)
+    x += lp(nz(n), 400) * np.exp(-t / 0.05) * 0.6 + bp(nz(n), 800, 4000) * np.exp(-t / 0.01) * 0.5     # clapper strike
+    x *= 1 - np.exp(-t / 0.002)
+    return verb(x, 'cathedral', 0.3, 3.0)
+
+
+def bell_small(v):
+    f = [hz(74), hz(76)][v]
+    x = church_bell(f, 0.9, 3.2, bright=1.1) + church_bell(f * 2.003, 0.15, 3.2) * 0.3
+    return verb(x, 'hall', 0.3, 1.2)
+
+
+def _voice(f0, dur, vowel, part, vel=1.0, rise=0.15, vib=0.03):
+    n, t = T(dur)
+    cont = 1 + rise * np.sin(np.pi * np.clip(t / dur, 0, 1)) - 0.05 * t / dur
+    f = f0 * cont * (1 + vib * np.sin(2 * np.pi * U(4.5, 6.5) * t + U(0, 6)) + 0.01 * smooth_noise(n, 6))
+    src = osc(f, 'glott') + nz(n) * 0.12
+    y = formant(src, part, vowel, bwmul=1.6)
+    e = np.minimum(1, t / U(0.04, 0.12)) * np.exp(-np.maximum(0, t - dur * 0.55) / (dur * 0.2))
+    return hp(y, 90) * e * vel
+
+
+def crowd_cheer(v):
+    n, t = T(3.2)
+    x = np.zeros(n)
+    for i in range(34):
+        f0 = U(105, 330)
+        part = 'bass' if f0 < 150 else 'tenor' if f0 < 220 else 'alto' if f0 < 300 else 'soprano'
+        vw = ['a', 'e', 'o', 'a'][i % 4]
+        mixat(x, _voice(f0, U(0.7, 2.0), vw, part, U(0.4, 1.0), rise=U(0.08, 0.3)), U(0.0, 0.5) ** 1.5)
+    claps = np.zeros(n)
+    for i in range(260):
+        st = U(0, 1) ** 1.3 * 2.8
+        m, tt = T(0.03)
+        g = bp(nz(m), U(900, 1600), U(2400, 4200)) * np.exp(-tt / U(0.004, 0.009)) * U(0.3, 1.0)
+        mixat(claps, g * math.exp(-max(0, st - 1.4) / 0.9), st)
+    for i in range(2):          # two whistles
+        m, tt = T(0.6)
+        fr = U(1800, 2600) * (1 + 0.25 * np.sin(np.pi * tt / 0.6)) * (1 + 0.01 * np.sin(2 * np.pi * 30 * tt))
+        mixat(x, np.sin(2 * np.pi * np.cumsum(fr) / SR) * np.sin(np.pi * tt / 0.6) * 0.06, U(0.2, 0.9))
+    x = x / (np.max(np.abs(x)) + 1e-9) + claps / (np.max(np.abs(claps)) + 1e-9) * 0.45
+    x += lp(nz(n), 600) * np.exp(-((t - 0.9) / 0.9) ** 2) * 0.15
+    return verb(x, 'hall', 0.25, 1.0)
+
+
+def crowd_murmur_loop(v):
+    n = int(SR * 6.0)
+    x = circ_noise(n, 150, 1400, tilt=0.6) * periodic_mod(n, [(2, 0.15), (5, 0.1)]) * 0.05
+    for i in range(520):
+        f0 = U(95, 250)
+        part = 'bass' if f0 < 140 else 'tenor' if f0 < 190 else 'alto'
+        d = U(0.07, 0.24)
+        m, tt = T(d)
+        f = f0 * (1 + U(-0.15, 0.15) * tt / d)
+        src = osc(f, 'glott') + nz(m) * 0.15
+        syl = formant(src, part, ['a', 'e', 'o', 'u'][int(U(0, 4))], bwmul=1.8)
+        e = np.sin(np.pi * np.clip(tt / d, 0, 1)) ** 1.5
+        far = U(0.15, 1.0) ** 1.5
+        wrapadd(x, lp(syl * e, 2200 + 1800 * far) * far * 0.35, U(0, 6.0))
+    return x
+
+
+def grail_hum_loop(v):
+    Tl = 6.0
+    n = int(SR * Tl)
+    t = np.arange(n) / SR
+    q = lambda f: round(f * Tl) / Tl          # every partial completes whole cycles in the loop
+    x = np.zeros(n)
+    for f, a in ((55.0, 1.0), (110.0, 0.55), (82.5, 0.35), (165.0, 0.25), (220.0, 0.15), (330.0, 0.08)):
+        for det in (-1, 1):
+            fr = q(f + det * 0.5 / Tl * 2)
+            x += a * 0.5 * np.sin(2 * np.pi * fr * t + U(0, 6.28))
+    shimmer = np.zeros(n)
+    for f, a in ((1760.0, 0.05), (2637.0, 0.035), (3520.0, 0.025), (2217.0, 0.03)):
+        shimmer += a * np.sin(2 * np.pi * q(f) * t + U(0, 6.28)) * (0.5 + 0.5 * np.sin(2 * np.pi * int(U(1, 4)) * t / Tl + U(0, 6)))
+    breath = circ_noise(n, 300, 1200, tilt=0.3) * 0.02 * periodic_mod(n, [(1, 0.4), (3, 0.2)])
+    x = x * periodic_mod(n, [(2, 0.12), (3, 0.08)]) + shimmer + breath
+    return x
+
+
+def core_break(v):
+    n, t = T(3.0)
+    x = boom(1.0, 110, 30, 3.0) * 1.2
+    for f, a, d in ((1870, 0.8, 0.9), (2410, 0.6, 0.7), (3290, 0.5, 0.5), (4570, 0.35, 0.35), (1290, 0.5, 1.1)):
+        mixat(x, metal(f, a, 2.5, decay=d, ratios=(1, 1.41, 2.13, 2.87, 3.92), amps=[1, 0.6, 0.45, 0.3, 0.2], strike=0.6, spread=0.003), U(0, 0.01))
+    mixat(x, glassbell(hz(93), 0.6, 2.0, dec=1.0), 0.0)
+    x += hp(nz(n), 2500) * np.exp(-t / 0.02) * 0.9
+    mixat(x, grains(2.2, 420, 2500, 11000, (0.0008, 0.004), decay=0.6, vel=0.6), 0.01)
+    mixat(x, grains(1.5, 120, 600, 3000, (0.002, 0.008), decay=0.4, vel=0.5), 0.02)
+    sh = np.zeros(n)
+    for i, m_ in enumerate((96, 93, 89, 86, 81, 77)):
+        mixat(sh, glassbell(hz(m_), 0.25, 1.2, dec=0.6), 0.25 + i * 0.09)
+    x += sh
+    return verb(np.tanh(x * 1.1), 'hall', 0.3, 1.2)
+
+
+def chain_rattle(v):
+    n, t = T(1.0)
+    x = np.zeros(n)
+    k = 0.0
+    burst = [0.0, 0.22, 0.5][: 2 + v]
+    for b0 in burst:
+        for i in range(int(U(10, 16))):
+            at = b0 + U(0, 0.2) ** 1.3
+            mixat(x, metal(U(2200, 4800), U(0.2, 0.7), 0.12, decay=U(0.02, 0.05), ratios=(1, 1.6, 2.4, 3.1), amps=[1, 0.6, 0.4, 0.2], strike=0.5), at)
+    x += bp(nz(n), 1500, 6000) * np.exp(-t / 0.3) * 0.05
+    return verb(x, 'room', 0.15, 0.3)
+
+
+def hook_throw(v):
+    n, t = T(1.2)
+    x = np.zeros(n)
+    mixat(x, whoosh(0.55, 300, 1400, 400, q=0.8, peak=0.5, body=0.4, flutter=0.5, vel=0.8), 0.0)
+    for i in range(14):                           # rope / chain paying out
+        mixat(x, metal(U(1800, 3600), U(0.1, 0.3), 0.08, decay=0.02, strike=0.4), 0.1 + i * 0.035 + U(0, 0.01))
+    mixat(x, metal(1250, 0.9, 0.5, decay=0.14, ratios=(1, 1.52, 2.43, 3.17), amps=[1, 0.6, 0.4, 0.25], strike=0.7), 0.62)   # catch
+    mixat(x, thud(220, 110, 0.03, 0.3, 0.5, 900), 0.62)
+    mixat(x, metal(1700, 0.4, 0.3, decay=0.06, strike=0.3), 0.7)
+    return verb(x, 'stone', 0.18, 0.4)
+
+
+def _bubbles(n, count, span, lo=300, hi=1200, vel=0.3, start=0.0):
+    x = np.zeros(n)
+    for i in range(count):
+        d = U(0.01, 0.04)
+        m, tt = T(d)
+        f0 = U(lo, hi)
+        b = np.sin(2 * np.pi * np.cumsum(f0 * (1 + 1.8 * tt / d)) / SR) * np.exp(-tt / (d * 0.35)) * U(0.3, 1.0)
+        mixat(x, b * vel, start + U(0, 1) ** 1.6 * span)
+    return x
+
+
+def water_splash(v):
+    n, t = T(1.3)
+    x = bp(nz(n), 300, 5000) * np.exp(-t / [0.12, 0.09][v]) * (1 - np.exp(-t / 0.004)) * 1.0
+    x += lp(nz(n), 600) * np.exp(-t / 0.05) * 0.8
+    x += _bubbles(n, 26, 0.5, 300, 1400, 0.35, 0.02)
+    mixat(x, grains(1.0, 70, 2500, 9000, (0.001, 0.004), decay=0.35, vel=0.35), 0.08)        # droplets falling back
+    return verb(x, 'stone', 0.15, 0.4)
+
+
+def step_water(v):
+    n, t = T(0.42)
+    c = [1.0, 1.12, 0.9][v]
+    x = bp(nz(n), 400 * c, 3500 * c) * np.exp(-t / 0.035) * (1 - np.exp(-t / 0.003)) * 0.8
+    x += thud(90 * c, 50, 0.04, 0.42, 0.5, 300)
+    x += _bubbles(n, 6, 0.15, 400, 1500, 0.25, 0.01)
+    mixat(x, grains(0.25, 14, 2500, 8000, (0.001, 0.003), decay=0.1, vel=0.25), 0.03)
+    return verb(x, 'stone', 0.1, 0.2)
+
+
+def step_metal(v):
+    n, t = T(0.55)
+    c = [1.0, 1.08, 0.94][v]
+    x = thud(105 * c, 48, 0.06, 0.55, 1.0, 320)
+    x += bp(nz(n), 300, 1800) * np.exp(-t / 0.02) * 0.6
+    mixat(x, metal(640 * c, 0.6, 0.4, decay=0.12, ratios=(1, 2.11, 2.93, 4.07, 1.43), amps=[1, 0.5, 0.4, 0.2, 0.4], strike=0.5), 0.004)
+    mixat(x, metal(1180 * c, 0.3, 0.3, decay=0.07, strike=0.3), 0.012)
+    mixat(x, jingle(0.4, 2100 * c, 5, 0.06), 0.01)
+    return verb(x, 'stone', 0.12, 0.25)
+
+
+def stomp_giant(v):
+    n, t = T(2.0)
+    x = boom(1.0, [62, 55][v], [24, 22][v], 2.0) * 1.6
+    x += lp(nz(n), 90) * np.exp(-t / 0.45) * 0.9 * np.minimum(1, t / 0.01)
+    x += lp(bp(nz(n), 100, 900) * np.exp(-t / 0.06), 900) * 0.6
+    mixat(x, lp(grains(1.2, 60, 200, 1800, (0.003, 0.015), decay=0.35, vel=0.45), 2000), 0.05)
+    return verb(np.tanh(x * 1.2), 'stone', 0.18, 0.8)
+
+
+def shield_bash(v):
+    n, t = T(0.8)
+    x = thud([210, 190][v], 95, 0.05, 0.8, 1.0, 900)
+    x += bp(nz(n), 250, 2500) * np.exp(-t / 0.025) * 0.8
+    mixat(x, metal([460, 510][v], 0.7, 0.6, decay=0.2, ratios=(1, 1.7, 2.6, 3.9, 0.55), amps=[1, 0.6, 0.4, 0.2, 0.4], strike=0.5), 0.003)
+    mixat(x, grains(0.2, 12, 1500, 6000, (0.001, 0.004), decay=0.05, vel=0.3), 0.0)
+    return verb(x, 'room', 0.15, 0.3)
+
+
+def crossbow_reload(v):
+    n, t = T(1.4)
+    x = np.zeros(n)
+    k = 0.05
+    for i in range(9):                        # ratchet clicks of the crank
+        mixat(x, metal(U(2600, 3200), 0.45, 0.06, decay=0.012, ratios=(1, 1.6, 2.3), amps=[1, 0.5, 0.3], strike=0.6), k)
+        mixat(x, click(0.002, 1500, 7000, 0.5), k)
+        k += 0.085 + U(-0.008, 0.008)
+    cr = bp(nz(n), 350, 900) * (0.5 + 0.5 * np.abs(np.sin(2 * np.pi * 6 * t))) * np.clip((t - 0.05) / 0.05, 0, 1) * np.clip((0.85 - t) / 0.08, 0, 1)
+    x += cr * 0.25                            # wood + string creak under tension
+    mixat(x, metal(1500, 0.9, 0.3, decay=0.06, strike=0.7), 0.95)     # the latch
+    mixat(x, thud(260, 140, 0.02, 0.3, 0.6, 1500), 0.95)
+    return verb(x, 'room', 0.15, 0.25)
+
+
+def crossbow_shoot(v):
+    n, t = T(0.8)
+    x = np.zeros(n)
+    tw = ks(82, 0.2, 1.0, decay=0.16, bright=0.75, pick=0.35)
+    mixat(x, tw * 2.0, 0)
+    mixat(x, metal(1900, 0.5, 0.2, decay=0.03, strike=0.6), 0.0)
+    x += thud(160, 70, 0.05, 0.8, 0.9, 700)
+    mixat(x, whoosh(0.4, 1600, 2400, 600, q=1.0, peak=0.12, body=0.3, vel=0.7), 0.015)
+    return verb(x, 'room', 0.15, 0.3)
+
+
+def _bark(f0, dur=0.2, vel=1.0):
+    n, t = T(dur)
+    f = f0 * (1 + 0.45 * np.exp(-t / 0.03)) * (1 - 0.18 * t / dur) * (1 + 0.03 * smooth_noise(n, 30))
+    src = osc(f, 'saw') + 0.4 * osc(f / 2, 'saw') + nz(n) * 0.6
+    src *= 1 + 0.5 * np.clip(smooth_noise(n, 60), -1.5, 1.5)
+    y = formant(src, 'alto', 'a', bwmul=2.2) + formant(src, 'tenor', 'o', bwmul=2.5) * 0.5
+    y = np.tanh(y * 3) * 0.5
+    e = (1 - np.exp(-t / 0.004)) * np.exp(-np.maximum(0, t - dur * 0.25) / (dur * 0.3))
+    return hp(y, 120) * e * vel
+
+
+def dog_bark(v):
+    n, t = T(0.9)
+    x = np.zeros(n)
+    f0 = [330, 290, 380][v]
+    mixat(x, _bark(f0, 0.2, 1.0), 0.0)
+    if v != 1:
+        mixat(x, _bark(f0 * 1.06, 0.17, 0.8), 0.24)
+    return verb(x, 'stone', 0.15, 0.35)
+
+
+def dog_snarl(v):
+    d = [1.3, 1.0][v]
+    x = growl(d, [118, 135][v], ('o', 'a'), rough=1.0, sub=0.3, rise=0.1, part='tenor', drive=2.5, breath=0.5)
+    n, t = T(d)
+    hiss = bp(nz(n), 2500, 7000) * (0.5 + 0.5 * np.clip(smooth_noise(n, 12), -1, 1)) * np.minimum(1, t / 0.1) * np.exp(-np.maximum(0, t - d * 0.7) / 0.15)
+    x = x[:n] + hiss * 0.15
+    return verb(x, 'stone', 0.15, 0.3)
+
+
+def spear_thrust(v):
+    d = [0.26, 0.22][v]
+    n, t = T(d + 0.25)
+    x = np.zeros(n)
+    mixat(x, whoosh(d, 900, 3600, 1800, q=1.3, peak=0.25, body=0.25, vel=0.9), 0.0)
+    for i in range(3):                         # shaft rattle in the grip
+        mixat(x, bp(nz(int(SR * 0.03)), 600, 2400) * np.exp(-np.arange(int(SR * 0.03)) / (SR * 0.006)) * 0.3, 0.01 + i * 0.03)
+    mixat(x, metal(3800 + 300 * v, 0.18, 0.25, decay=0.05, strike=0.0), d * 0.3)
+    return verb(lp(x, 9000), 'room', 0.1, 0.15)
+
+
+def whoosh_big(v):
+    d = [0.85, 0.75][v]
+    x = whoosh(d, 120, 650 - 60 * v, 150, q=0.6, peak=0.55, body=1.4, flutter=0.35)
+    x += whoosh(d, 600, 2200, 500, q=0.9, peak=0.55, body=0.0, vel=0.25)
+    n = len(x)
+    t = np.arange(n) / SR
+    x += lp(nz(n), 120) * np.sin(np.pi * np.clip(t / d, 0, 1)) ** 2 * 0.5
+    return verb(x, 'hall', 0.18, 0.5)
+
+
+def ground_crack(v):
+    n, t = T(1.9)
+    x = np.zeros(n)
+    at = 0.0
+    k = 0
+    while at < 0.9:                           # cracks accelerate
+        mixat(x, lp(click(U(0.003, 0.008), 300, 5000, U(0.6, 1.2)), 4500), at)
+        mixat(x, thud(U(120, 200), 60, 0.03, 0.2, U(0.2, 0.5), 500), at)
+        at += max(0.025, 0.16 * math.exp(-k / 5)) + U(0, 0.02)
+        k += 1
+    x += lp(nz(n), 140) * np.clip(t / 0.4, 0, 1) * np.exp(-np.maximum(0, t - 0.9) / 0.35) * 0.7
+    mixat(x, boom(0.9, 90, 30, 1.0), 0.85)
+    mixat(x, grains(0.9, 90, 300, 3000, (0.002, 0.012), decay=0.3, vel=0.45), 0.85)
+    return verb(x, 'stone', 0.2, 0.6)
+
+
+def dark_pulse(v):
+    n, t = T(1.8)
+    sw = np.clip(t / 1.0, 0, 1) ** 2.2 * (t < 1.02)
+    x = tv_filter(nz(n), 200 + 1800 * np.clip(t / 1.0, 0, 1) ** 2, q=0.8, kind='bp') * sw * 0.8
+    for f, det in ((55, 0.0), (55 * 1.5 * 1.004, 0.0), (55 * 2 ** (6 / 12), 0.0), (110 * 1.006, 0.0)):
+        fr = f * (1 + 0.02 * np.sin(2 * np.pi * 5 * t))
+        x += osc(fr, 'saw') * sw * 0.12
+    m, tt = T(0.8)
+    whomp = np.sin(2 * np.pi * np.cumsum(30 + 90 * np.exp(-tt / 0.06)) / SR) * np.exp(-tt / 0.25) * 1.3
+    whomp += lp(nz(m), 300) * np.exp(-tt / 0.06) * 0.6
+    mixat(x, whomp, 1.0)
+    rv = np.zeros(n)
+    mixat(rv, choir(hz(38), 1.0, 0.6, 'm', 'u', voices=4, attack=0.8, release=0.3).mean(0), 0.0)
+    x += lp(rv, 800) * 0.6
+    return verb(np.tanh(x * 1.3), 'hall', 0.25, 0.7)
+
+
+def door_slam(v):
+    n, t = T(1.6)
+    x = boom(1.0, 120, 45, 1.6) * 1.2
+    x += bp(nz(n), 120, 1500) * np.exp(-t / 0.05) * 1.0
+    x += np.sin(2 * np.pi * 175 * t) * np.exp(-t / 0.08) * 0.5 + np.sin(2 * np.pi * 290 * t) * np.exp(-t / 0.05) * 0.3   # the wood
+    mixat(x, metal(980, 0.6, 0.4, decay=0.08, ratios=(1, 1.6, 2.4, 3.3), amps=[1, 0.5, 0.3, 0.2], strike=0.6), 0.06)    # latch
+    mixat(x, metal(1400, 0.4, 0.3, decay=0.05, strike=0.4), 0.1)
+    mixat(x, grains(0.6, 20, 400, 3000, (0.002, 0.01), decay=0.2, vel=0.25), 0.02)
+    return verb(x, 'stone', 0.25, 0.8)
+
+
+def page_turn(v):
+    d = [0.42, 0.36][v]
+    n, t = T(d + 0.1)
+    e = np.sin(np.pi * np.clip(t / d, 0, 1)) ** 1.3
+    crinkle = 1 + 1.2 * np.clip(smooth_noise(n, 90), -1, 1.5)
+    x = bp(nz(n), 1200, 7000) * e * crinkle * 0.5
+    x += hp(nz(n), 4000) * e * 0.15
+    for i in range(6):
+        mixat(x, click(0.0015, 2000, 9000, U(0.1, 0.3)), U(0.05, d))
+    mixat(x, bp(nz(int(SR * 0.05)), 300, 1500) * np.exp(-np.arange(int(SR * 0.05)) / (SR * 0.01)) * 0.3, d * 0.85)  # page lands
+    return verb(lp(x, 11000), 'room', 0.12, 0.15)
+
+
+def heartbeat(v):
+    n, t = T(1.0)
+    x = np.zeros(n)
+    for at, a, f in ((0.0, 1.0, 52), (0.26, 0.7, 60)):
+        m, tt = T(0.5)
+        b = np.sin(2 * np.pi * np.cumsum(f * (1 + 0.5 * np.exp(-tt / 0.02))) / SR) * np.exp(-tt / 0.07) * (1 - np.exp(-tt / 0.006))
+        b += lp(nz(m), 180) * np.exp(-tt / 0.02) * 0.3
+        mixat(x, b * a, at)
+    return lp(x, 300)
+
+
+def text_blip(v):
+    n, t = T(0.045)
+    f = [1320, 1480, 1240][v]
+    x = np.sin(2 * np.pi * f * t) * np.exp(-t / 0.008) * (1 - np.exp(-t / 0.0006))
+    x += np.sin(2 * np.pi * f * 2 * t) * np.exp(-t / 0.004) * 0.15
+    return x
+
+
+def menu_open(v):
+    n, t = T(0.7)
+    x = np.zeros(n)
+    mixat(x, glassbell(hz(81), 0.6, 0.6, dec=0.35), 0)
+    mixat(x, glassbell(hz(88), 0.55, 0.6, dec=0.4), 0.07)
+    x += lp(whoosh(0.7, 800, 3000, 1200, q=0.8, peak=0.25, body=0.0, vel=0.12), 6000)[:n]
+    return verb(x, 'room', 0.2, 0.3)
+
+
+def menu_close(v):
+    n, t = T(0.55)
+    x = np.zeros(n)
+    mixat(x, glassbell(hz(84), 0.55, 0.45, dec=0.25), 0)
+    mixat(x, glassbell(hz(77), 0.55, 0.45, dec=0.3), 0.06)
+    x += lp(nz(n), 900) * np.exp(-t / 0.012) * 0.2
+    return verb(lp(x, 5000), 'room', 0.15, 0.25)
+
+
+def flag_plant(v):
+    n, t = T(1.2)
+    x = thud(170, 80, 0.04, 1.2, 0.9, 900)
+    mixat(x, metal(1850, 0.7, 0.4, decay=0.06, ratios=(1, 1.47, 2.3, 3.2), amps=[1, 0.5, 0.35, 0.2], strike=0.8), 0.0)   # iron tip on stone
+    x += bp(nz(n), 2000, 8000) * np.exp(-t / 0.006) * 0.4
+    tw = ks(112, 0.6, 0.9, decay=0.5, bright=0.35, pick=0.45)                                                         # the shaft quivers
+    tw = tw[:n] if len(tw) >= n else np.concatenate([tw, np.zeros(n - len(tw))])
+    x += tw * (1 + 0.6 * np.sin(2 * np.pi * 14 * t)) * 0.8
+    mixat(x, grains(0.4, 25, 1500, 6000, (0.001, 0.004), decay=0.12, vel=0.3), 0.005)                                 # grit
+    x = np.tanh(x * 1.6 / (np.max(np.abs(x)) + 1e-9))                                                                # dense, not spiky
+    return verb(x, 'stone', 0.15, 0.4)
+
+
+def debris_fall(v):
+    n, t = T(1.6)
+    x = np.zeros(n)
+    at = 0.0
+    for i in range([7, 9][v]):
+        f = U(280, 900)
+        a = U(0.4, 1.0) * math.exp(-at / 1.2)
+        mixat(x, metal(f, a, 0.6, decay=U(0.08, 0.2), ratios=(1, 2.11, 2.93, 4.07, 1.43), amps=[1, 0.5, 0.35, 0.2, 0.4], strike=0.6), at)
+        mixat(x, thud(U(110, 180), 60, 0.04, 0.3, a * 0.8, 600), at)
+        at += U(0.04, 0.22)
+    mixat(x, grains(1.2, 40, 400, 3000, (0.002, 0.01), decay=0.4, vel=0.3), 0.0)
+    return verb(x, 'stone', 0.18, 0.5)
+
+
+def beast_charge(v):
+    n, t = T(1.9)
+    x = lp(nz(n), 110) * np.clip(t / 0.3, 0, 1) * np.exp(-np.maximum(0, t - 1.3) / 0.25) * 0.8
+    at = 0.0
+    k = 0
+    while at < 1.3:                           # gallop: three-beat groups, accelerating
+        for j, off in enumerate((0.0, 0.07, 0.15)):
+            mixat(x, boom(U(0.5, 0.8) * (1.0 if j == 0 else 0.75), U(85, 105), 35, 0.5), at + off)
+            mixat(x, lp(grains(0.12, 6, 300, 2000, (0.002, 0.008), vel=0.3), 2500), at + off)
+        at += max(0.27, 0.42 - 0.03 * k)
+        k += 1
+    g = growl(1.2, 70, ('o', 'a'), rough=0.8, sub=0.6, rise=0.25, part='bass', drive=2.0)
+    mixat(x, g * 0.35, 0.3)
+    return verb(np.tanh(x * 1.2), 'stone', 0.15, 0.5)
+
+
+def rest_ignite(v):
+    n, t = T(1.8)
+    fc = 300 + 2700 * np.clip(t / 0.35, 0, 1) ** 1.5
+    x = tv_filter(nz(n), fc, q=0.6, kind='lp', block=64) * np.clip(t / 0.25, 0, 1) ** 2 * np.exp(-np.maximum(0, t - 0.35) / 0.5) * 1.2
+    x += lp(nz(n), 160) * np.clip(t / 0.3, 0, 1) * np.exp(-np.maximum(0, t - 0.4) / 0.6) * 0.7          # the fwoomp
+    for i in range(60):                       # crackle as it catches
+        d = U(0.0008, 0.003)
+        m, tt = T(d * 6)
+        g = bp(nz(m), 1500, 7000) * np.exp(-tt / d) * U(0.1, 0.7) ** 1.5
+        mixat(x, g, 0.2 + U(0, 1) ** 0.8 * 1.4)
+    warm = sum(a * np.sin(2 * np.pi * f * t + U(0, 6)) for f, a in ((147, 0.3), (220, 0.18), (294, 0.1)))
+    x += warm * np.clip((t - 0.25) / 0.3, 0, 1) * np.exp(-np.maximum(0, t - 0.6) / 0.5) * 0.35
+    mixat(x, glassbell(hz(74), 0.25, 1.2, dec=0.7), 0.3)
+    return verb(x, 'chapel', 0.25, 0.8)
+
+
 # id -> (function, variations, manifest gain, loop)
 SFX = {
     'swing_light': (swing_light, 3, 0.8, False), 'swing_heavy': (swing_heavy, 2, 0.9, False),
@@ -672,6 +1103,23 @@ SFX = {
     'fire_loop': (fire_loop, 1, 0.6, True), 'wind_loop': (wind_loop, 1, 0.55, True), 'rain_loop': (rain_loop, 1, 0.55, True),
     'arrow_shoot': (arrow_shoot, 1, 0.8, False), 'arrow_hit': (arrow_hit, 1, 0.8, False),
     'magic_bolt': (magic_bolt, 1, 0.85, False), 'explosion': (explosion, 1, 1.0, False),
+    # second batch
+    'bell_toll': (bell_toll, 1, 0.9, False), 'bell_small': (bell_small, 2, 0.7, False),
+    'crowd_cheer': (crowd_cheer, 2, 0.8, False), 'crowd_murmur_loop': (crowd_murmur_loop, 1, 0.4, True),
+    'grail_hum_loop': (grail_hum_loop, 1, 0.5, True), 'core_break': (core_break, 1, 1.0, False),
+    'chain_rattle': (chain_rattle, 2, 0.7, False), 'hook_throw': (hook_throw, 1, 0.8, False),
+    'water_splash': (water_splash, 2, 0.8, False), 'step_water': (step_water, 3, 0.45, False),
+    'step_metal': (step_metal, 3, 0.55, False), 'stomp_giant': (stomp_giant, 2, 1.0, False),
+    'shield_bash': (shield_bash, 2, 0.9, False), 'crossbow_reload': (crossbow_reload, 1, 0.6, False),
+    'crossbow_shoot': (crossbow_shoot, 1, 0.85, False), 'dog_bark': (dog_bark, 3, 0.8, False),
+    'dog_snarl': (dog_snarl, 2, 0.8, False), 'spear_thrust': (spear_thrust, 2, 0.8, False),
+    'whoosh_big': (whoosh_big, 2, 0.8, False), 'ground_crack': (ground_crack, 1, 0.9, False),
+    'dark_pulse': (dark_pulse, 1, 0.9, False), 'door_slam': (door_slam, 1, 0.9, False),
+    'page_turn': (page_turn, 2, 0.5, False), 'heartbeat': (heartbeat, 1, 0.6, False),
+    'text_blip': (text_blip, 3, 0.25, False), 'menu_open': (menu_open, 1, 0.5, False),
+    'menu_close': (menu_close, 1, 0.5, False), 'flag_plant': (flag_plant, 1, 0.85, False),
+    'debris_fall': (debris_fall, 2, 0.85, False), 'beast_charge': (beast_charge, 1, 0.95, False),
+    'rest_ignite': (rest_ignite, 1, 0.7, False),
 }
 
 
@@ -714,6 +1162,18 @@ GROUP = {   # (150 ms window loudness)
     -27: ['step_stone', 'step_wood', 'fire_loop'],
     -30: ['wind_loop', 'rain_loop'],
 }
+for _tgt, _ids in {   # second batch
+    -15: ['core_break'],
+    -17: ['shield_bash', 'crossbow_shoot', 'door_slam', 'stomp_giant', 'ground_crack', 'beast_charge', 'dark_pulse'],
+    -18: ['bell_toll', 'crowd_cheer', 'water_splash', 'chain_rattle', 'hook_throw', 'debris_fall', 'flag_plant', 'dog_snarl',
+          'whoosh_big', 'spear_thrust', 'dog_bark', 'rest_ignite'],
+    -20: ['bell_small', 'crossbow_reload', 'step_metal'],
+    -22: ['menu_open', 'menu_close', 'heartbeat'],
+    -24: ['page_turn', 'step_water'],
+    -27: ['crowd_murmur_loop', 'grail_hum_loop'],
+    -30: ['text_blip'],
+}.items():
+    GROUP.setdefault(_tgt, []).extend(_ids)
 TARGET_OF = {sid: tgt for tgt, ids in GROUP.items() for sid in ids}
 
 

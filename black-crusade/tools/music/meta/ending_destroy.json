@@ -1,0 +1,19 @@
+{
+ "id": "ending_destroy",
+ "title": "무너진 도시의 아침",
+ "loop": [
+  0.25,
+  90.25
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -4.3,
+ "raw_peak": -2.11,
+ "raw_lufs": -14.13,
+ "duration": 90.88,
+ "bytes": 1454542,
+ "seam_maxdiff": 0.05222,
+ "seam_step": 0.00588,
+ "median_step": 0.00756,
+ "render_s": 32.4
+}

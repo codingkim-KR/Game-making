@@ -1,0 +1,19 @@
+{
+ "id": "azel",
+ "title": "방랑자",
+ "loop": [
+  0.25,
+  89.138889
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -3.6,
+ "raw_peak": -1.9,
+ "raw_lufs": -14.09,
+ "duration": 89.783,
+ "bytes": 1436987,
+ "seam_maxdiff": 0.05841,
+ "seam_step": 0.04998,
+ "median_step": 0.00709,
+ "render_s": 12.3
+}

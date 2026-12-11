@@ -55,6 +55,7 @@
     // ---------------------------------------------------------------- tick
     tick(inp) {
       const b = this.b;
+      if (!this.ctrl && this.script && (this.script.walkTo != null || this.script.anim) && this.state !== 'dead') { this.tickScript(); return; }
       if (!this.ctrl) inp = this.scriptInput();
       // input buffers
       if (inp.jumpP) this.jbuf = K.JBUF; else if (this.jbuf > 0) this.jbuf--;
@@ -233,6 +234,7 @@
         this.setState('charge', 'charge'); this.charge = 0; this.emit('charge_start'); return;
       }
       // hit
+      if (t === mi.act[0]) this.emit('slash', { id: this.move, form: this.form, heavy: !!mi.heavyHit, anim: mi.anim });
       if (t >= mi.act[0] && t < mi.act[1]) {
         this.world.playerAttack(this, mi);
       }
@@ -258,7 +260,7 @@
       this.gravity(inp, 1);
       BC.phys.move(this.world.room, b);
       this.charge++;
-      if (this.charge === 30) this.emit('charge_full_soon');
+      if (this.charge === 42) this.emit('charge_full');
       if (!inp.heavy || this.charge >= 60) {
         const lvl = Math.min(1, this.charge / 60);
         const mi = Object.assign({}, BC.moveInfo(this.sheet, this.form, 'release'));
@@ -462,6 +464,38 @@
     emit(type, data) { this.world.event(type, Object.assign({ who: this, x: this.b.x, y: this.b.y }, data || {})); }
 
     // ---------------------------------------------------------------- scripted control
+    // cutscenes: this.script = {walkTo: x, speed, face, anim} (anim = held animation once arrived)
+    tickScript() {
+      const b = this.b, s = this.script;
+      this.st++; this.animT += this.animSpeed;
+      if (this.inv > 0) this.inv--;
+      if (s.walkTo != null) {
+        const dx = s.walkTo - b.x, sp = s.speed || 1.1;
+        if (Math.abs(dx) > Math.max(1.5, sp)) {
+          this.face = dx > 0 ? 1 : -1;
+          b.vx = this.face * sp;
+          if (this.state !== 'move') this.setState('move');
+          this.play(sp > 1.8 ? 'run' : 'walk', true);
+        } else {
+          b.x = s.walkTo; b.vx = 0; s.walkTo = null;
+          if (s.face) this.face = s.face;
+          if (!s.anim) this.play('idle', true);
+        }
+      } else b.vx = BC.approach(b.vx, 0, K.DEC);
+      if (s.walkTo == null && s.anim) { if (this.state !== 'idle') this.setState('idle'); this.play(s.anim, true); }
+      this.gravity({ jump: false }, 1);
+      BC.phys.move(this.world.room, b);
+    }
+    // persistent stats live in prog between rooms and saves
+    snapshot() { this.prog.hp = this.hp; this.prog.flasks = this.flasks; this.prog.res = this.res; }
+    restore(full) {
+      this.hpMax = BC.heroHpMax(this.prog);
+      if (full) { this.hp = this.hpMax; this.flasks = this.prog.flaskMax; }
+      else { this.hp = this.prog.hp != null ? Math.min(this.prog.hp, this.hpMax) : this.hpMax; this.flasks = this.prog.flasks != null ? this.prog.flasks : this.prog.flaskMax; }
+      this.res = this.prog.res || 0;
+      this.inv = 0; this.charge = 0; this.combo = null; this.script = null; this.ctrl = true;
+      this.setState('move', 'idle');
+    }
     scriptInput() {
       const s = this.script, inp = {};
       if (s && s.walkTo != null) {

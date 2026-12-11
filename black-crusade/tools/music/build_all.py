@@ -16,7 +16,11 @@ import motifs as MT
 from synth import export_loop
 
 ORDER = ['title', 'dawn_city', 'training', 'grey_gate', 'boss_beast', 'grief', 'ceremony', 'furnace_keep',
-         'boss_knight', 'monastery', 'mirror', 'karden', 'reversal']
+         'boss_knight', 'monastery', 'mirror', 'karden', 'reversal',
+         # second batch (score_<id>.py; extra instruments in orch_ext.py, new motifs appended to motifs.py)
+         'smuggler_road', 'salt_wind', 'ash_fortress', 'azel', 'return_triumph', 'betrayal', 'boss_demon_erne',
+         'boss_rowen', 'chase', 'ruins', 'dawn_city_30', 'market_city', 'archive', 'boss_king', 'boss_azel',
+         'ending_keep', 'ending_destroy']
 OUT = os.path.join(ROOT, 'assets', 'music')
 META = os.path.join(HERE, 'meta')
 JS = os.path.join(ROOT, 'js', 'data', 'music.js')

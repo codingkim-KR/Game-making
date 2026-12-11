@@ -15,5 +15,22 @@ BC.MUSIC = {
   monastery: { file: 'assets/music/monastery.mp3', loop: [0.250000, 106.916667], gain: 1.000, title: '종의 수도원' },
   mirror: { file: 'assets/music/mirror.mp3', loop: [0.250000, 96.250000], gain: 1.000, title: '경면회랑' },
   karden: { file: 'assets/music/karden.mp3', loop: [0.250000, 91.678571], gain: 1.000, title: '마왕 카르덴' },
-  reversal: { file: 'assets/music/reversal.mp3', loop: [0.250000, 120.250000], gain: 1.000, title: '검은 성전' }
+  reversal: { file: 'assets/music/reversal.mp3', loop: [0.250000, 120.250000], gain: 1.000, title: '검은 성전' },
+  smuggler_road: { file: 'assets/music/smuggler_road.mp3', loop: [0.250000, 90.250000], gain: 1.000, title: '경면회랑의 밀매길' },
+  salt_wind: { file: 'assets/music/salt_wind.mp3', loop: [0.250000, 90.250000], gain: 1.000, title: '소금바람' },
+  ash_fortress: { file: 'assets/music/ash_fortress.mp3', loop: [0.250000, 91.678571], gain: 1.000, title: '잿빛 성채' },
+  azel: { file: 'assets/music/azel.mp3', loop: [0.250000, 89.138889], gain: 1.000, title: '방랑자' },
+  return_triumph: { file: 'assets/music/return_triumph.mp3', loop: [0.250000, 83.008617], gain: 1.000, title: '귀환' },
+  betrayal: { file: 'assets/music/betrayal.mp3', loop: [0.250000, 96.250000], gain: 1.000, title: '성배실' },
+  boss_demon_erne: { file: 'assets/music/boss_demon_erne.mp3', loop: [0.250000, 72.250000], gain: 1.000, title: '마왕 에른' },
+  boss_rowen: { file: 'assets/music/boss_rowen.mp3', loop: [0.250000, 73.886372], gain: 1.000, title: '근위대장 로웬' },
+  chase: { file: 'assets/music/chase.mp3', loop: [0.250000, 77.050000], gain: 1.000, title: '귀환길의 추격' },
+  ruins: { file: 'assets/music/ruins.mp3', loop: [0.250000, 91.678571], gain: 1.000, title: '잔세의 폐허' },
+  dawn_city_30: { file: 'assets/music/dawn_city_30.mp3', loop: [0.250000, 81.250000], gain: 1.000, title: '새벽도, 삼십 년 뒤' },
+  market_city: { file: 'assets/music/market_city.mp3', loop: [0.250000, 83.728254], gain: 1.000, title: '구해진 아이의 도시' },
+  archive: { file: 'assets/music/archive.mp3', loop: [0.250000, 80.250000], gain: 1.000, title: '계승원' },
+  boss_king: { file: 'assets/music/boss_king.mp3', loop: [0.250000, 88.250000], gain: 1.000, title: '왕실의 마지막 성전' },
+  boss_azel: { file: 'assets/music/boss_azel.mp3', loop: [0.250000, 80.250000], gain: 1.000, title: '최초의 용사' },
+  ending_keep: { file: 'assets/music/ending_keep.mp3', loop: [0.250000, 90.250000], gain: 1.000, title: '다음 서약' },
+  ending_destroy: { file: 'assets/music/ending_destroy.mp3', loop: [0.250000, 90.250000], gain: 1.000, title: '무너진 도시의 아침' }
 };

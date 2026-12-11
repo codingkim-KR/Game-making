@@ -185,3 +185,53 @@ def arp(m, chs, fn, pattern, step, octave=3, vel=0.6, pan=0.0, gain=1.0, rev=0.3
                 x = fn(hz(ct[idx]), (dur or step) * m.spb, hv(v, 0.1), **kw)
                 m.add(x, b + k * step, pan=pan + orch.R.uniform(-0.08, 0.08), gain=gain, rev=rev, send=send, human=human)
             k += 1
+
+
+# ====================================================================== second batch (appended; nothing above changed)
+#  6. 아젤 Azel, the first hero / the wanderer: A dorian, 5/4 (3+2). A bare fifth A-E, a climb D-E-F# (the dorian
+#     sixth), and its third bar is the Holy Sword's third bar (D-C-B-G) an octave down - the oldest form of the hero's
+#     song. The answer starts on C and ends on the open fifth E (never quite home).
+#  7. 성배 Grail / the royal cycle (the king): a chorale over the hexatonic cycle Ab-Abm-E-Em-C-Cm-Ab; the top voice
+#     sinks by semitones (C5-Cb5-B4-G#4-G4 ... Eb4-C4-Ab3) and arrives where it began, an octave lower.
+#  8. 네브 Neb (the rescued child): A minor pentatonic skipping tune; the first half hangs on D, the second resolves.
+#  9. 왕국의 나팔 Royal fanfare: the ceremony trumpet call (A A D . F# F# A) as the kingdom's motif.
+# 10. 로웬 (tragic) Rowen's theme mapped degree-for-degree into G minor (raised 7th F#), with its harmony.
+AZEL = "A3:3 E4:2 | D4:1 E4:1 F#4:1 E4:2 | D4:1.5 C4:0.5 B3:1 G3:2 | A3:5 | C4:3 G4:2 | F#4:1 E4:1 D4:1 E4:2 | C4:1.5 B3:0.5 A3:1 B3:2 | E3:5"
+AZEL_CH = "Am:5 | D:5 | G:3 Em:2 | Am:5 | C:3 G:2 | D:5 | Am:3 Em:2 | Em:5"
+GRAIL = "C5:3 Bb4:1 | Cb5:3 Bb4:1 | B4:2 G#4:2 | G4:3 F#4:1 | G4:2 E4:2 | Eb4:3 D4:1 | Eb4:2 C4:2 | Ab3:4"
+GRAIL_CH = "Ab:4 | Abm:4 | E:4 | Em:4 | C:4 | Cm:4 | Ab:4 | Ab:4"
+NEB = "A4 C5 D5 C5 | A4:2 G4:2 | E4 G4 A4 C5 | D5:4 | E5 D5 C5 A4 | G4:2 A4:2 | C5 A4 G4 E4 | A4:4"
+NEB_CH = "Am:4 | C:2 G:2 | Am:4 | G:4 | C:2 Am:2 | Em:2 Am:2 | C:2 G:2 | Am:4"
+FANFARE = "A4:0.75 A4:0.25 D5:1 F#5:0.75 F#5:0.25 A5:2"
+ROWEN_MIN = "Bb3:2 A3 G3 | A3:2 D3:2 | C4:1.5 Bb3:0.5 A3 G3 | F#3:2 D3:2 | Eb3 F#3 G3 A3 | Bb3:2 C4 Eb4 | D4:1.5 C4:0.5 Bb3 A3 | G3:4"
+ROWEN_MIN_CH = "Gm:4 | D:4 | Cm:2 Adim:2 | D:4 | Eb:2 Cm:2 | Gm:2 Cm:2 | Gm:2 Eb:1 D:1 | Gm:4"
+
+_PC_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
+
+
+def tr_sym(sym, k):
+    """transpose a chord symbol ('F#m/C#', 'Abm') by k semitones"""
+    def one(s):
+        i = 2 if len(s) > 1 and s[1] in '#b' else 1
+        return _PC_NAMES[(midi(s[:i] + '4') + k) % 12] + s[i:]
+    return '/'.join(one(p) for p in sym.split('/'))
+
+
+def tchseq(s, start=0.0, k=0):
+    """chseq with every chord transposed by k semitones"""
+    return [(b, tr_sym(sym, k), d) for b, sym, d in chseq(s, start)]
+
+
+def swing(nl, amt=2 / 3):
+    """straight 8ths -> swung 8ths (off-beat 8th moved to `amt` of the beat); durations follow"""
+    def sw(b):
+        k = math.floor(b + 1e-9)
+        f = b - k
+        if abs(f - 0.5) < 1e-6:
+            return k + amt
+        return b
+    out = []
+    for b, m_, d in nl:
+        s, e = sw(b), sw(b + d)
+        out.append((s, m_, max(0.1, e - s)))
+    return out

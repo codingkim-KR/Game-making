@@ -6,7 +6,7 @@ ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'music'))
 import orch as O
 SR = O.SR
-LOOPS = ('charge_loop', 'fire_loop', 'wind_loop', 'rain_loop')
+LOOPS = ('charge_loop', 'fire_loop', 'wind_loop', 'rain_loop', 'crowd_murmur_loop', 'grail_hum_loop')
 for p in sorted(glob.glob(os.path.join(ROOT, 'assets', 'sfx', '*.mp3'))):
     x = O.decode(p, 1)[0]
     name = os.path.basename(p)[:-4]

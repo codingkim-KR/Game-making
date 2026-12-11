@@ -2,17 +2,30 @@
   "sim": [
     "js/core.js",
     "js/data/anim_knights.js",
+    "js/data/anim_mobs_human.js",
+    "js/data/anim_mobs_beast.js",
+    "js/data/anim_npcs.js",
     "js/data/moves.js",
     "js/sim/room.js",
     "js/sim/player.js",
     "js/sim/enemy.js",
     "js/sim/world.js",
-    "js/data/rooms/test.js"
+    "js/data/rooms/test.js",
+    "js/data/enemies.js",
+    "js/sim/bosses.js",
+    "js/data/rooms/c1_prologue.js",
+    "js/data/rooms/c1_ch1.js",
+    "js/data/story_c1.js"
   ],
   "view": [
     "js/view/input.js",
     "js/view/anim.js",
     "js/view/terrain.js",
+    "js/data/music.js",
+    "js/data/sfx.js",
+    "js/view/audio.js",
+    "js/view/menu.js",
+    "js/view/title.js",
     "js/view/game.js",
     "js/view/ui.js",
     "js/view/main.js"

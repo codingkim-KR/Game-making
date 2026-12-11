@@ -1,0 +1,19 @@
+{
+ "id": "boss_king",
+ "title": "왕실의 마지막 성전",
+ "loop": [
+  0.25,
+  88.25
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -2.3,
+ "raw_peak": 8.84,
+ "raw_lufs": -4.28,
+ "duration": 88.895,
+ "bytes": 1422777,
+ "seam_maxdiff": 0.03519,
+ "seam_step": 0.00824,
+ "median_step": 0.0084,
+ "render_s": 53.8
+}
