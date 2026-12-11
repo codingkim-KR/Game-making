@@ -5,6 +5,7 @@
     "js/data/anim_mobs_human.js",
     "js/data/anim_mobs_beast.js",
     "js/data/anim_npcs.js",
+    "js/data/anim_props.js",
     "js/data/moves.js",
     "js/sim/room.js",
     "js/sim/player.js",

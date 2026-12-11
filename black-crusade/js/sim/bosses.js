@@ -661,7 +661,81 @@
       h = Object.assign({}, h, { dmg: Math.max(1, Math.round(h.dmg * mul)), post: (h.post || 0) * (reg === 'head' ? 0.7 : 1) });
       const r = super.takeHit(src, h);
       if (this.phase === 1 && this.hp > 0 && this.hp <= this.hpMax * 0.5) this.toPhase2();
+      else if (this.phase === 2 && this.hp > 0 && this.hp <= this.hpMax * 0.25) this.pendingP3 = true;   // after the current action
       return r;
+    }
+    // phase 3 "길들여지지 않은 발" (MJ stage-4 addition): the last harness line snaps; the freed head looks
+    // the other way for the first time. New pattern: a leap that lands where the knight stood (shadow shown
+    // for the whole windup + flight), then a front-paw stomp; the shoulder stays open afterwards.
+    toPhase3() {
+      this.phase = 3;
+      this.atk = null; this.tele = 0; this.armor = false; this.broken = 0; this.post = 0;
+      this.face = -this.face;
+      const n = BC.mobAnimTotal(this.sheet, 'roar', 60);
+      this.setState('unbridled', 'roar');
+      this.inv = n + 30;
+      this.world.event('phase', { who: this, phase: 3 });
+      this.world.event('break', { x: this.b.x - this.face * 24, y: this.b.y - 64 });
+      this.world.event('rattle', { who: this, x: this.b.x, y: this.b.y - 70 });
+      this.leapNext = true;
+    }
+    s_unbridled() {
+      this.b.vx = 0;
+      const n = BC.mobAnimTotal(this.sheet, 'roar', 60);
+      if (this.st === n) this.play('idle');
+      if (this.st >= n + 30) { this.cd = 16; this.setState('chase'); }
+    }
+    startAttack(a) {
+      super.startAttack(a);
+      if (this.phase >= 3) this.leapNext = true;
+    }
+    endAttack() {      // after the leap's paw stomp the shoulder stays open for a while (2 s)
+      const after = this.afterLeap;
+      this.afterLeap = false;
+      super.endAttack();
+      if (after) this.cd = Math.max(this.cd, 80);
+    }
+    s_lwind() {      // crouch; the landing shadow is already on the floor (target fixed at the start)
+      const b = this.b, p = this.p, L = this.world.lock;
+      b.vx = approach(b.vx, 0, 0.2);
+      if (this.st === 1) {
+        const lo = (L ? L.x0 : 0) + b.w / 2 + 4, hi = (L ? L.x1 : this.world.room.pw) - b.w / 2 - 4;
+        this.landX = clamp(p ? p.b.x : b.x, lo, hi);
+        const gy = BC.groundY(this.world, this.landX, b.y - 30);
+        this.world.spawn({ t: 'marker', life: 66 + 32 + 2, w: Math.round(b.w * 0.9) }, this.landX, gy);
+        this.world.event('rattle', { who: this, x: b.x, y: b.y - 70 });
+      }
+      if (this.st >= 66) {
+        this.setState('lair', 'charge');
+        b.vy = -0.34 * 32 / 2; b.ground = false;
+        this.leapVx = (this.landX - b.x) / 32;
+        this.armor = true;
+        this.world.event('land', { x: b.x, y: b.y, v: 5, dust: true });
+      }
+    }
+    s_lair() {
+      const b = this.b;
+      b.vx = this.leapVx;
+      if (b.ground && this.st > 4) {
+        b.vx = 0; this.armor = false;
+        this.hitSet.clear(); this.atkObjs = [];
+        this.setState('lland', 'idle');
+        this.world.event('shake', { mag: 5, t: 18 });
+        this.world.event('land', { x: b.x, y: b.y, v: 7.2, dust: true });
+        this.world.event('break', { x: b.x + this.face * 40, y: b.y - 6, small: true });
+        this.world.event('break', { x: b.x - this.face * 40, y: b.y - 6, small: true });
+      }
+    }
+    s_lland() {      // the landing hurts for a few ticks under the body, then the front paw comes down
+      const b = this.b;
+      if (this.st <= 5) this.world.enemyAttack(this, this.atkObj({ id: 'leap', dmg: this.def.dmgLeap || 40, grade: 'unblockable', knock: 4, launch: -4 }, 0), [-b.w * 0.45, -34, b.w * 0.9, 34]);
+      if (this.st >= 8) {
+        const p = this.p;
+        this.face = p ? (sign(p.b.x - b.x) || this.face) : this.face;
+        const a = this.def.attacks.find(x => x.id === 'stomp');
+        this.startAttack(a);
+        this.leapNext = false; this.afterLeap = true;
+      }
     }
     toPhase2() {
       this.phase = 2;
@@ -681,19 +755,21 @@
     s_chase() {
       const b = this.b, p = this.p, def = this.def;
       if (!p || p.state === 'dead') { b.vx = approach(b.vx, 0, 0.2); this.play('idle', true); return; }
+      if (this.pendingP3 && this.canAct()) { this.pendingP3 = false; this.toPhase3(); return; }
       const dx = this.dx(), adx = Math.abs(dx);
       const behind = sign(dx) !== this.face && adx > 10;
       const under = adx < b.w * 0.3;
       if (this.cd <= 0 && this.canAct()) {
         const A = id => def.attacks.find(a => a.id === id);
         let pick = null;
+        if (this.phase >= 3 && this.leapNext && !behind && !under) { this.setState('lwind', 'charge_windup'); return; }
         if (under) pick = A('stomp_belly');
         else if (behind) {
-          if (this.phase >= 2 && adx < b.w / 2 + 110 && !(this.cds.tail > 0)) pick = A('tail');
+          if (this.phase >= 2 && adx < b.w / 2 + 110 && !(this.cds.tail > 0)) pick = A(this.phase >= 3 ? 'tail3' : 'tail');
           else { this.setState('turn', 'turn'); return; }
         } else if (adx < b.w / 2 + 70) pick = A('stomp');
         else if (this.phase >= 2 && !(this.cds.debris > 0) && this.rng() < 0.45) pick = A('debris');
-        if (!pick && !(this.cds.charge > 0) && !behind) { this.setState('cwind', 'charge_windup'); return; }
+        if (!pick && !(this.cds.charge > 0) && !behind) { if (this.phase >= 3) this.leapNext = true; this.setState('cwind', 'charge_windup'); return; }
         if (!pick && this.phase >= 2 && !(this.cds.debris > 0)) pick = A('debris');
         if (pick) { this.startAttack(pick); return; }
       }
@@ -828,13 +904,20 @@
     activate() { this.aggro = true; this.noticed = true; this.cd = 30; this.setState('chase'); }
     s_dormant() { this.b.vx = 0; this.play('idle', true); }
     takeHit(src, h) {
-      if (this.state === 'dormant' || this.state === 'flagdown' || this.state === 'salute' || this.state === 'kneel' || this.state === 'dead') return 'none';
+      if (this.state === 'dormant' || this.state === 'flagdown' || this.state === 'salute' || this.state === 'laydown' || this.state === 'kneel' || this.state === 'dead') return 'none';
       const r = super.takeHit(src, h);
       if (this.hp > 0 && this.state !== 'kneel') {
         if (this.phase === 1 && this.hp <= this.hpMax * 0.65) this.toPhase(2);
         else if (this.phase === 2 && this.hp <= this.hpMax * 0.30) this.toPhase(3);
+        else if (this.phase === 3 && this.hp <= this.hpMax * 0.15) this.pendingP4 = true;   // after the current action
       }
       return r;
+    }
+    onParried(p, atk) {
+      const cmd = this.atk && this.atk.id === 'command';
+      super.onParried(p, atk);
+      // a parried command salute drops him to one knee: a long opening (2 s)
+      if (cmd && this.state === 'stagger') { this.staggerT = 120; this.b.vx = 0; if (BC.mobHasAnim(this.sheet, 'kneel_salute')) this.play('kneel_salute'); }
     }
     toPhase(n) {
       this.phase = n;
@@ -842,11 +925,26 @@
       this.swings = 0;
       this.world.event('phase', { who: this, phase: n });
       if (n === 2) this.setState('flagdown', BC.mobHasAnim(this.sheet, 'flag_down') ? 'flag_down' : 'idle');
-      else {
+      else if (n === 3) {
         this.setState('salute', BC.mobHasAnim(this.sheet, 'salute') ? 'salute' : 'idle');
         this.world.event('shield_drop', { who: this, x: this.b.x - this.face * 10, y: this.b.y });
         this.shieldDown = true;
+      } else {
+        // phase 4 "깃발 없는 지휘": the command flag topples and lies across the boards; he salutes no one
+        this.setState('laydown', BC.mobHasAnim(this.sheet, 'salute') ? 'salute' : 'idle');
+        const f = this.world.findTag('raul_flag');
+        if (f) { f.anim = 'fall'; f.animT = 0; f.alpha = 1; }
+        this.commandNext = true; this.openSide = 0;
       }
+    }
+    s_laydown() {
+      const b = this.b;
+      b.vx = approach(b.vx, 0, 0.4);
+      const f = this.world.findTag('raul_flag');
+      if (this.st === 28 && f) { this.world.event('land', { x: f.b.x + f.face * 30, y: f.b.y, v: 4, dust: true }); this.world.event('shake', { mag: 2, t: 8 }); this.world.event('flag_plant', { x: f.b.x + f.face * 30, y: f.b.y }); }
+      const n = BC.mobAnimTotal(this.sheet, 'salute', 90);
+      if (this.st === n) this.play('salute');          // the salute, once more, to no one
+      if (this.st >= n + 50) { this.cd = 10; this.setState('chase'); }
     }
     s_flagdown() {   // plants the command flag in the floor and fixes it as a spear
       this.b.vx = approach(this.b.vx, 0, 0.4);
@@ -864,20 +962,36 @@
     }
     s_salute() {     // phase 3: the half-shield falls, a short kingdom sword salute
       this.b.vx = approach(this.b.vx, 0, 0.4);
-      if (this.st >= 70) { this.cd = 16; this.setState('chase'); }
+      if (this.st >= Math.min(90, BC.mobAnimTotal(this.sheet, 'salute', 70))) { this.cd = 16; this.setState('chase'); }
+    }
+    startAttack(a) {
+      super.startAttack(a);
+      if (this.phase === 4) this.commandNext = a.id !== 'command';   // new pattern -> one old pattern -> new pattern
     }
     s_chase() {
       const p = this.p, b = this.b, def = this.def;
       if (!p || p.state === 'dead') { b.vx = approach(b.vx, 0, 0.3); this.play('idle', true); return; }
+      if (this.pendingP4) { this.pendingP4 = false; this.toPhase(4); return; }
       const dx = this.dx(), adx = Math.abs(dx);
       this.face = sign(dx) || this.face;
       const far = adx > 150;
       this.farT = far ? this.farT + 1 : 0;
-      const toFlag = this.phase >= 2 && this.flagX != null && far && !(this.cds.plant > 0);
+      const A = id => def.attacks.find(a => a.id === id);
+      // phase 4: walks back to the fallen flag and gives the command there
+      if (this.phase === 4 && this.commandNext && this.flagX != null) {
+        const tdx = this.flagX - b.x;
+        if (Math.abs(tdx) < 8 && this.cd <= 0 && this.canAct()) { this.startAttack(A('command')); return; }
+        if (Math.abs(tdx) >= 8) { this.face = sign(tdx); b.vx = approach(b.vx, sign(tdx) * def.walk * 1.4, 0.2); this.play('walk', true); }
+        else { b.vx = approach(b.vx, 0, 0.3); this.play('idle', true); }
+        this.guardEdge();
+        return;
+      }
+      // where he stands to pull the planted flag: the flag in his far hand's reach, facing the knight
+      const gripX = this.flagX != null ? this.flagX - (sign(p.b.x - this.flagX) || 1) * 14 : null;
+      const toFlag = this.phase >= 2 && this.phase < 4 && this.flagX != null && far && !(this.cds.plant > 0);
       if (this.cd <= 0 && this.canAct()) {
-        const A = id => def.attacks.find(a => a.id === id);
         let pick = null;
-        if (toFlag && Math.abs(b.x - this.flagX) < 36) pick = A('plant');
+        if (toFlag && Math.abs(b.x - gripX) < 6) pick = A('plant');
         else if (!this.shieldDown && this.swings >= 2 && adx < 62) pick = A('shove');
         else if (adx < 70) {
           if (this.phase === 1) pick = A('slash');
@@ -889,7 +1003,7 @@
       }
       // measured steps; when the knight hangs back in phase 2+, he walks to the planted flag first
       let target = p.b.x - sign(dx) * 48;
-      if (toFlag) target = this.flagX;
+      if (toFlag) target = gripX;
       const tdx = target - b.x;
       const mv = Math.abs(tdx) > 6 ? sign(tdx) : 0;
       if (toFlag && mv) this.face = mv;
@@ -912,6 +1026,32 @@
       const pos = lo + 24 + this.rng() * Math.max(8, hi - lo - cell - 48);
       const gy = BC.groundY(w, fx, b.y - 20);
       w.spawn({ t: 'lines', zones: [[lo, pos], [pos + cell, hi]], lines: [pos, pos + cell], warn: Math.max(30, a.acts[0][0] + 4), y: gy, dmg: this.def.dmgLines }, fx, gy);
+    }
+    // phase 2-3 plant: he pulls the standing flag out of the boards (the prop hides while he holds it)
+    // and stabs it back into the same spot when the lines go live
+    plantTick(t, a) {
+      const f = this.world.findTag('raul_flag');
+      if (!f || this.sheet !== this.def.sheet2) return;
+      const an = BC.ANIM_MOBS[this.sheet] && BC.ANIM_MOBS[this.sheet].anims.plant;
+      const grip = an ? an.frames[0][1] : 12;
+      if (t < grip) { const want = this.flagX - this.face * 14; this.b.vx = clamp((want - this.b.x) * 0.25, -1.2, 1.2); }
+      if (t === grip) f.alpha = 0;
+      if (t === a.acts[0][0]) { f.alpha = 1; f.anim = 'shake'; f.animT = 0; }
+    }
+    // phase 4 command: the flag lies across the boards. Behind him the closed path erupts; ahead, a white
+    // mark shows where the salute dash ends (fixed now). Parried: two seconds on one knee.
+    commandStart(a) {
+      const w = this.world, b = this.b;
+      const L = w.lock, x0 = L ? L.x0 : 0, x1 = L ? L.x1 : w.room.pw;
+      const fx = this.flagX != null ? this.flagX : b.x;
+      let s = this.openSide ? -this.openSide : (sign(this.dx()) || this.face);
+      if ((s > 0 ? x1 - fx : fx - x0) < 150) s = -s;           // never dash into a cramped side
+      this.openSide = s;
+      this.face = s;
+      const gy = BC.groundY(w, fx, b.y - 20);
+      const closed = s > 0 ? [x0 + 2, fx - 8] : [fx + 8, x1 - 2];
+      const end = clamp(b.x + s * 190, x0 + 16, x1 - 16);
+      w.spawn({ t: 'lines', zones: [closed], lines: [end], warn: a.acts[0][0], y: gy, dmg: this.def.dmgLines }, fx, gy);
     }
     die(src) {   // kneels in the kingdom salute, then falls
       this.hp = 0; this.atk = null; this.tele = 0; this.armor = false; this.broken = 0;

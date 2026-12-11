@@ -27,6 +27,7 @@ for (const id of ids) {
   if (!regions.has(def.region)) notes.push('region ' + def.region + ' has no assets/regions folder');
   if (def.music && musicIds.size && !musicIds.has(def.music)) notes.push('music ' + def.music + ' not in BC.MUSIC');
   for (const [k, d] of Object.entries(def.doors || {})) if (d && d.room && !B.ROOMS[d.room]) notes.push('door ' + k + ' -> missing room ' + d.room);
+  for (const k of Object.keys(def.legend || {})) if ('#=^B~x%'.includes(k) || /[0-9]/.test(k)) notes.push('legend key ' + k + ' is a terrain/door character (the entity never spawns)');
   for (const [k, sp] of Object.entries(def.legend || {})) {
     const list = Array.isArray(sp) ? sp : [sp];
     for (const s of list) {

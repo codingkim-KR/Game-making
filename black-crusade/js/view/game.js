@@ -36,6 +36,15 @@
       this.projg = this.add.graphics().setDepth(14);   // procedural projectiles / thrown rocks
       this.warng = this.add.graphics().setDepth(6);    // ground warnings (landing shadows, eruption lines)
       this.debug = false;
+      this.lights = [];
+      if (!this.textures.exists('glow')) {   // soft radial light (additive) for lanterns, candles, braziers
+        const c = document.createElement('canvas'); c.width = c.height = 64;
+        const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+        gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.45)');
+        gr.addColorStop(0.6, 'rgba(255,255,255,0.12)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+        this.textures.addCanvas('glow', c);
+      }
       this.input.keyboard.on('keydown-F2', () => { this.debug = !this.debug; });
       this.loading = true;
       this.seq = null;            // running rest / death sequence
@@ -111,6 +120,7 @@
     buildRoom(rid) {
       for (const o of this.roomObjs || []) o.destroy();
       this.roomObjs = [];
+      this.lights = [];
       for (const [e, s] of this.spr) s.destroy();
       this.spr.clear();
       const room = this.world.room, def = room.def;
@@ -139,6 +149,23 @@
         this.mid = ts;
         this.roomObjs.push(ts);
       } else this.mid = null;
+      // interiors (tunnels, halls): the region's masonry as a dim back wall instead of a vista
+      //   def.backWall: true | {tint, alpha, key}
+      if (def.backWall && this.textures.exists('reg_' + rid + '_face')) {
+        const bw = def.backWall === true ? {} : def.backWall;
+        const ts = this.add.tileSprite(0, 0, room.pw, room.ph, bw.key || 'reg_' + rid + '_face').setOrigin(0, 0).setDepth(0.5);
+        ts.setTint(bw.tint != null ? bw.tint : 0x3a4252);
+        if (bw.alpha != null) ts.setAlpha(bw.alpha);
+        this.roomObjs.push(ts);
+      }
+      // aerial haze over the far + mid layers: pushes the backdrop back so actors and floors read first.
+      // room def / region meta: haze: [r, g, b, alpha] (alpha 0 = off); default = sky colour at 0.24
+      const fogc = meta.fog || sky, fk = meta.dark ? 1 : 0.74;
+      const hz = def.haze || meta.haze || [fogc[0] * fk, fogc[1] * fk, fogc[2] * fk, meta.dark ? 0.22 : 0.34];
+      if (hz[3] > 0) {
+        const r = this.add.rectangle(0, 0, VW, VH, Phaser.Display.Color.GetColor(hz[0], hz[1], hz[2]), hz[3]).setOrigin(0, 0).setScrollFactor(0).setDepth(1.5);
+        this.roomObjs.push(r);
+      }
       // kit props behind the terrain line / in front of the actors
       for (const pr of def.props || []) this.addProp(rid, pr);
       // terrain
@@ -167,6 +194,21 @@
         im.x = Math.round(VW / 2 + (x - VW / 2) * pr.sf);
       }
       this.roomObjs.push(im);
+      // warm light around lamps (dark rooms by default; pr.light: false|true|{r, a, c, dy})
+      const def = this.world.room.def, meta = this.cache.json.get('reg_' + rid) || {};
+      const lit = pr.light != null ? pr.light : /lantern|lamp|candle|brazier|torch|candelabra/.test(pr.k) && layer !== 'far' && (meta.dark || def.dark || (def.sky && def.sky[0] + def.sky[1] + def.sky[2] < 150));
+      if (lit) {
+        const L = pr.light && pr.light !== true ? pr.light : {};
+        const r = L.r || 60, ly = y - im.height * 0.55 + (L.dy || 0);
+        const gl = this.add.image(im.x, ly, 'glow').setDepth(depth + 0.1).setBlendMode(Phaser.BlendModes.ADD)
+          .setTint(L.c != null ? L.c : 0xffb468).setScale(r / 32).setAlpha(L.a != null ? L.a : 0.38);
+        if (pr.sf != null && pr.sf !== 1) gl.setScrollFactor(pr.sf, 1);
+        const core = this.add.image(im.x, ly, 'glow').setDepth(depth + 0.1).setBlendMode(Phaser.BlendModes.ADD)
+          .setTint(0xffe0a8).setScale(r / 32 * 0.32).setAlpha(0.5);
+        if (pr.sf != null && pr.sf !== 1) core.setScrollFactor(pr.sf, 1);
+        this.roomObjs.push(gl, core);
+        this.lights.push({ gl, core, a: gl.alpha, ph: (x * 0.37) % 6.28 });
+      }
     }
 
     snapCamera() {
@@ -193,9 +235,10 @@
       const blocked = ui && ui.blocking && ui.blocking();
       this.world.cutscene = !!(ui && ui.story && ui.story.block);
       if (!paused) {
-        this.acc += Math.min(delta, 100);
+        const turbo = BC.turbo || 1;          // test runs only (window.__BC.turbo)
+        this.acc += Math.min(delta, 100) * turbo;
         let n = 0;
-        while (this.acc >= STEP && n < 4) {
+        while (this.acc >= STEP && n < 4 * turbo) {
           this.acc -= STEP; n++;
           const snap = blocked || this.seq || this.trans ? {} : this.inp.snap();
           if (blocked) this.inp.snap();
@@ -459,6 +502,14 @@
       if (this.mid) {
         this.mid.tilePositionX = Math.round(cam.scrollX * this.mid.fm);
         this.mid.y = Math.round(this.mid.baseY - cam.scrollY * this.mid.fm);
+      }
+      // lamp flicker
+      if (this.lights.length) {
+        const tt = this.time.now * 0.001;
+        for (const L of this.lights) {
+          const f = 1 + 0.07 * Math.sin(tt * 7.1 + L.ph) + 0.05 * Math.sin(tt * 12.7 + L.ph * 2.3);
+          L.gl.setAlpha(L.a * f); L.core.setAlpha(0.5 * f);
+        }
       }
       // footsteps from the run cycle
       if (p.anim === 'run' && b.ground && p.state === 'move') {

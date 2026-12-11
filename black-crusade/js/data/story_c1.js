@@ -348,7 +348,8 @@
     { letterbox: true, hud: false, music: null, fade: 1.2 },
     { do: w => w.event('bell', { x: X(5), y: 80 }) },
     { wait: 1000 },
-    { spawn: { t: 'npc', sheet: 'npc_guard', tag: 'messenger', name: '전령', x: 46, y: 13, face: -1, talk: 'c1_messenger' } },
+    { spawn: { t: 'npc', sheet: 'npc_guard', tag: 'messenger', name: '전령', x: 44, y: 13, face: -1, talk: 'c1_messenger' } },   // through the postern door (ring_door prop)
+    { sfx: 'door_slam' },
     { walk: 'messenger', to: X(24), speed: 2.6 },
     { face: 'player', dir: 'messenger' },
     { who: '전령', say: '회색문이 뚫렸습니다! 피난 수레가 성문 앞에 갇혔어요!' },

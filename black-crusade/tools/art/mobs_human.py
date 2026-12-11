@@ -1225,8 +1225,27 @@ def anims_raul(F, phase2=False):
     pa = Q(p5, hB=(14.0, -21.4), torso=21, root=(2.0, 3.8), head=10)
     pr0 = Q(p4, hB=(11.0, -36.0), pole_=-92, torso=4, root=(1.0, 1.6))
     pr1 = Q(p0, hide=hp, hB=(-4.0, -45.0), torso=0)
-    A['plant'] = attack(T(1.35), T(0.18), T(1.2), [(12, p0), (12, p1), (14, p2), (14, p3), (10, p4), (19, p5)],
-                        [(11, pa)], [(36, pr0), (20, pr1), (16, g)], parts=['pole'], tips=False)
+    if not phase2:
+        A['plant'] = attack(T(1.35), T(0.18), T(1.2), [(12, p0), (12, p1), (14, p2), (14, p3), (10, p4), (19, p5)],
+                            [(11, pa)], [(36, pr0), (20, pr1), (16, g)], parts=['pole'], tips=False)
+    else:
+        # phase 2+: the flag already stands in the floor in front of him (a separate prop). He grips it low,
+        # wrenches it out, raises it, stabs it down again (the lines) and leaves it standing there.
+        zf3 = {'armB': 30, 'foreB': 30, 'handB': 30, 'shield': -26}
+        g0 = Q(g, **low, hB=(12.0, -24.0), armB=None, foreB=None, shield_=None, torso=10, head=4, root=(1.0, 2.6),
+               fF=(9.0, 0), fB=(-7.0, 0), hide=hp)
+        g1 = Q(g0, hide=(), pole_=-90, z=zf3, hB=(12.0, -24.5))
+        g2 = Q(g1, hB=(11.0, -36.0), pole_=-91, torso=2, head=-2, root=(0.5, 1.4))
+        g3 = Q(g2, hB=(10.0, -40.0), pole_=-89, torso=-2, head=-4, root=(0, 1.0))
+        q4 = Q(p3, z=zf3)
+        q5 = Q(p5, z=zf3)
+        qa_ = Q(pa, z=zf3)
+        # released: the flag stays in the boards (prop), his far hand returns to his side
+        rel0 = Q(g, hide=hp, hB=(10.0, -26.0), armB=None, foreB=None, shield_=None, torso=12, head=6, root=(1.5, 3.0),
+                 hF=(10.0, -22.0), weapon_=38)
+        rel1 = Q(g, hide=hp, torso=6, root=(1.0, 1.8))
+        A['plant'] = attack(T(1.35), T(0.18), T(1.2), [(12, g0), (12, g1), (14, g2), (14, g3), (10, q4), (19, q5)],
+                            [(11, qa_)], [(36, rel0), (20, rel1), (16, g)], parts=['pole'], tips=False)
     # triple (three-beat pursuit): sword upright beside the head, three cuts with three steps
     t0 = Q(g, hF=(4.5, -35.0), weapon_=-92, torso=0, head=-2, fF=(7.0, 0), fB=(-6.5, 0), root=(0, 1.4))
     t1 = Q(t0, root=(0, 1.8), hF=(4.5, -34.6))
@@ -1266,6 +1285,11 @@ def anims_raul(F, phase2=False):
     if phase2:
         sal['frames'][0] = (sal['frames'][0][0], Q(q0, hide=nos))
     A['salute_thrust'] = sal
+    # salute (phase-3/4 cue): the kingdom sword salute, blade upright before the face, held; no shield
+    u0 = Q(g, hide=nos, hF=(6.0, -27.0), weapon_=-70, hB=(-1.5, -22.0), torso=2, head=4)
+    u1 = Q(q1, hF=(4.5, -33.0), weapon_=-90, head=8, root=(0, 0.6))
+    u2 = Q(u1, head=10, root=(0, 0.8))
+    A['salute'] = dict(loop=False, frames=[(12, u0), (14, u1), (44, u2), (10, u1), (10, Q(g, hide=nos, torso=4))])
     # flag_down (phase-2 cue): takes the flag off his back and holds it upright
     d0 = Q(g, hB=(-5.0, -44.0), armB=None, foreB=None, shield_=None, torso=-2, head=-6, hF=(9.0, -22.0), weapon_=36)
     zf2 = {'armB': 30, 'foreB': 30, 'handB': 30, 'shield': -26}

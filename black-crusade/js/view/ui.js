@@ -56,7 +56,7 @@
       const menuP = BC.input.ui('menu');
       if (menuP && !this.story && !gs.seq && !gs.loading && !gs.trans) { this.openPause(); return; }
       this.drawHud(w, p, delta);
-      if (this.story) this.runStory(delta);
+      if (this.story) this.runStory(delta * (BC.turbo || 1));
       // interaction prompt
       const it = !this.story && !gs.seq && w.interactable();
       if (it) {

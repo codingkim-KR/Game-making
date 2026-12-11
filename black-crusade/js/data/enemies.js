@@ -111,7 +111,7 @@
 
     // ================================================================ bosses
     rowen_spar: {   // K-PAL-B01 로웬 — 첫 서약의 대련 (non-lethal; see BC.RowenSpar)
-      name: '로웬 · 첫 서약의 대련', short: '로웬', sheet: 'rowen', cls: 'RowenSpar', w: 14, h: 46, hp: 520, atk: 1, defense: 8, post: 150, poise: 2, mass: 3,
+      name: '로웬 · 첫 서약의 대련', short: '로웬', sheet: 'rowen', cls: 'RowenSpar', w: 14, h: 46, hp: 680, atk: 1, defense: 8, post: 150, poise: 2, mass: 3,
       speed: 1.7, walk: 0.9, keep: 46, sight: 400, sightY: 200, boss: true, nonlethal: true, exp: 120, coin: 0, mat: 'armor', grace: 30, rest: 26,
       parryStagger: true, parryT: 40, anims: {},
       attacks: [
@@ -123,30 +123,37 @@
       ],
     },
     morg: {         // K-GAT-B01 모르그 — 버려진 공성수 (see BC.Morg)
-      name: '모르그 · 버려진 공성수', short: '모르그', sheet: 'boss_morg', cls: 'Morg', w: 190, h: 100, hp: 950, atk: 1, defense: 15, post: 200, poise: 2, mass: 12,
+      name: '모르그 · 버려진 공성수', short: '모르그', sheet: 'boss_morg', cls: 'Morg', w: 190, h: 100, hp: 1650, atk: 1, defense: 15, post: 200, poise: 2, mass: 12,
       speed: 0.6, walk: 0.6, sight: 900, sightY: 300, boss: true, big: true, exp: 264, coin: 165, mat: 'flesh', voice: 'roar', corpse: 1e9, grace: 20, rest: 40,
-      dmgCharge: 48, dmgDebris: 38, anims: {},
+      dmgCharge: 48, dmgDebris: 38, dmgLeap: 40, anims: {},
       attacks: [
-        { id: 'stomp', anim: 'stomp', range: [0, 9999], dmg: 42, grade: 'unblockable', ownBox: true, box: [44, -40, 76, 40], fb: [66, 11, 78],
+        { id: 'stomp', anim: 'stomp', range: [0, 9999], dmg: 34, grade: 'unblockable', ownBox: true, box: [44, -40, 76, 40], fb: [66, 11, 78],
           teleAt: e => [e.b.x + e.face * 82, e.b.y - 4], onStart: e => shadow(e, 82, 70, 66) },
-        { id: 'stomp_belly', anim: 'stomp', range: [0, 9999], dmg: 42, grade: 'unblockable', ownBox: true, box: [-64, -34, 128, 34], fb: [66, 11, 78],
+        { id: 'stomp_belly', anim: 'stomp', range: [0, 9999], dmg: 30, grade: 'unblockable', ownBox: true, box: [-64, -34, 128, 34], fb: [66, 11, 78],
           teleAt: e => [e.b.x, e.b.y - 4], onStart: e => shadow(e, 0, 120, 66) },
         { id: 'debris', anim: 'debris', phase: 2, range: [0, 9999], fb: [90, 40, 84], cd: 260, ownBox: true, box: null, onTick: (e, t, a) => e.debrisTick(t, a) },
-        { id: 'tail', anim: 'tail', phase: 2, behind: true, range: [0, 9999], dmg: 42, grade: 'heavy', ownBox: true, box: [-204, -34, 124, 34], fb: [66, 11, 78], cd: 120 },
+        { id: 'tail', anim: 'tail', phase: 2, behind: true, range: [0, 9999], dmg: 36, grade: 'heavy', ownBox: true, box: [-204, -34, 124, 34], fb: [66, 11, 78], cd: 120 },
+        // phase 3: the harness line is gone, the tail swing is shorter
+        { id: 'tail3', anim: 'tail', phase: 3, behind: true, range: [0, 9999], dmg: 36, grade: 'heavy', ownBox: true, box: [-178, -34, 96, 34], fb: [66, 11, 78], cd: 120 },
       ],
     },
     raul: {         // K-GAT-B02 라울 — 회색문의 지휘관 (see BC.Raul)
-      name: '라울 · 회색문의 지휘관', short: '라울', sheet: 'boss_raul', sheet2: 'boss_raul2', cls: 'Raul', w: 14, h: 48, hp: 900, atk: 1, defense: 10, post: 160, poise: 2, mass: 3,
+      name: '라울 · 회색문의 지휘관', short: '라울', sheet: 'boss_raul', sheet2: 'boss_raul2', cls: 'Raul', w: 14, h: 48, hp: 1500, atk: 1, defense: 10, post: 160, poise: 2, mass: 3,
       speed: 1.5, walk: 0.75, sight: 900, sightY: 300, boss: true, exp: 300, coin: 180, mat: 'armor', corpse: 1e9, grace: 20, rest: 28,
       parryStagger: true, parryT: 40, dmgLines: 38, anims: {},
       attacks: [
         { id: 'slash', anim: 'slash', range: [0, 70], dmg: 34, box: [4, -46, 50, 34], lunge: [[0, 3.4]], fb: [42, 11, 42] },
         { id: 'shove', anim: 'shove', range: [0, 62], dmg: 30, grade: 'heavy', knock: 4.5, box: [6, -46, 34, 40], lunge: [[0, 3.8]], fb: [54, 11, 60] },
-        { id: 'plant', anim: 'plant', phase: 2, range: [0, 9999], fb: [81, 11, 72], cd: 300, ownBox: true, box: null, onStart: (e, a) => e.plantStart(a) },
+        { id: 'plant', anim: 'plant', phase: 2, range: [0, 9999], fb: [81, 11, 72], cd: 300, ownBox: true, box: null, turn: false,
+          onStart: (e, a) => e.plantStart(a), onTick: (e, t, a) => e.plantTick(t, a) },
         { id: 'triple', anim: 'triple', phase: 2, range: [0, 112], dmg: 26, box: [4, -46, 48, 34], fbHits: [[51, 58], [69, 76], [87, 94]], fbTotal: 184, lungeEach: [0, 2.6] },
         { id: 'rising', anim: 'rising', phase: 3, range: [0, 112], dmg: 40, grade: 'heavy', box: [4, -72, 46, 72], lunge: [[0, 3.4]], fb: [60, 11, 78] },
         { id: 'salute_thrust', anim: 'salute_thrust', kind: 'thrust', phase: 3, range: [0, 170], dmg: 44, grade: 'heavy', ownBox: true, box: [6, -34, 40, 10],
           lunge: [[0, 7.6]], fric: 0.2, activeWhileFast: 3, lockFace: 12, fb: [84, 11, 108], cd: 260 },
+        // phase 4 "깃발 없는 지휘" (MJ stage-4 addition): the flag lies across the boards; the closed side erupts,
+        // the salute dash runs only along the open side (white mark = where it ends). Parried: 2 s on one knee.
+        { id: 'command', anim: 'salute_thrust', kind: 'thrust', phase: 4, range: [0, 9999], dmg: 43, ownBox: true, box: [6, -34, 40, 10],
+          lunge: [[0, 8.0]], fric: 0.16, activeWhileFast: 3, turn: false, fb: [84, 24, 120], onStart: (e, a) => e.commandStart(a) },
       ],
     },
   });
