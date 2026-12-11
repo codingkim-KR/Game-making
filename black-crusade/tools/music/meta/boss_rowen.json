@@ -1,0 +1,19 @@
+{
+ "id": "boss_rowen",
+ "title": "근위대장 로웬",
+ "loop": [
+  0.25,
+  73.886372
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -2.2,
+ "raw_peak": 6.6,
+ "raw_lufs": -8.02,
+ "duration": 74.527,
+ "bytes": 1192899,
+ "seam_maxdiff": 0.0791,
+ "seam_step": 0.03954,
+ "median_step": 0.00934,
+ "render_s": 42.8
+}

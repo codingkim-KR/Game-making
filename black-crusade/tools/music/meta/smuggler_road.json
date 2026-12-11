@@ -1,0 +1,19 @@
+{
+ "id": "smuggler_road",
+ "title": "경면회랑의 밀매길",
+ "loop": [
+  0.25,
+  90.25
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -2.0,
+ "raw_peak": 5.13,
+ "raw_lufs": -9.17,
+ "duration": 90.88,
+ "bytes": 1454542,
+ "seam_maxdiff": 0.06585,
+ "seam_step": 0.00701,
+ "median_step": 0.00967,
+ "render_s": 35.0
+}

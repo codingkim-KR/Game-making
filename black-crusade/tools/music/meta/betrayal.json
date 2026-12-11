@@ -1,0 +1,19 @@
+{
+ "id": "betrayal",
+ "title": "성배실",
+ "loop": [
+  0.25,
+  96.25
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -3.7,
+ "raw_peak": 9.1,
+ "raw_lufs": -5.13,
+ "duration": 96.888,
+ "bytes": 1550672,
+ "seam_maxdiff": 0.02227,
+ "seam_step": 0.01621,
+ "median_step": 0.00663,
+ "render_s": 59.6
+}

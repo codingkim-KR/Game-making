@@ -1,0 +1,19 @@
+{
+ "id": "archive",
+ "title": "계승원",
+ "loop": [
+  0.25,
+  80.25
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -2.3,
+ "raw_peak": -1.42,
+ "raw_lufs": -15.22,
+ "duration": 80.901,
+ "bytes": 1294881,
+ "seam_maxdiff": 0.03178,
+ "seam_step": 0.03074,
+ "median_step": 0.00688,
+ "render_s": 23.3
+}

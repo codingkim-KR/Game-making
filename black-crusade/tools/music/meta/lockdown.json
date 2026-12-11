@@ -1,0 +1,19 @@
+{
+ "id": "lockdown",
+ "title": "봉쇄된 수도",
+ "loop": [
+  0.25,
+  92.557687
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -2.3,
+ "raw_peak": 4.77,
+ "raw_lufs": -9.78,
+ "duration": 93.205,
+ "bytes": 1491740,
+ "seam_maxdiff": 0.08481,
+ "seam_step": 0.00409,
+ "median_step": 0.01048,
+ "render_s": 61.9
+}

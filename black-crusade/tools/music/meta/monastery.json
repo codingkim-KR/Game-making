@@ -1,0 +1,19 @@
+{
+ "id": "monastery",
+ "title": "종의 수도원",
+ "loop": [
+  0.25,
+  106.916667
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -3.6,
+ "raw_peak": 8.79,
+ "raw_lufs": -3.4,
+ "duration": 107.546,
+ "bytes": 1721199,
+ "seam_maxdiff": 0.02605,
+ "seam_step": 0.00546,
+ "median_step": 0.00706,
+ "render_s": 75.1
+}

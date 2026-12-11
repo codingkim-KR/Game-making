@@ -1,0 +1,19 @@
+{
+ "id": "title",
+ "title": "성검의 서약",
+ "loop": [
+  0.25,
+  116.613628
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -2.0,
+ "raw_peak": 9.64,
+ "raw_lufs": -5.67,
+ "duration": 117.264,
+ "bytes": 1876680,
+ "seam_maxdiff": 0.02186,
+ "seam_step": 0.00981,
+ "median_step": 0.00722,
+ "render_s": 85.0
+}

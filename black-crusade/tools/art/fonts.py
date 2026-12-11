@@ -1,5 +1,6 @@
 # BDF (Galmuri, OFL) -> BMFont XML + PNG pages for Phaser BitmapText.
-# Charset: ASCII + KS X 1001 Hangul (2,350 common syllables) + punctuation + any extra char used in js/*.js
+# Charset: ASCII + KS X 1001 Hangul (2,350 common syllables) + punctuation + any extra char used in js/**/*.js
+# Re-run after adding story/UI text: python3 tools/art/fonts.py
 import os, re, sys, glob
 from PIL import Image
 
@@ -51,7 +52,7 @@ def charset():
                 pass
     for ch in '…·—–「」『』♪★☆♥♡→←↑↓○●◆◇※~“”‘’《》〈〉！？、。・ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎㅏㅓㅗㅜㅡㅣㅠㅜㅋㅎ':
         cs.add(ord(ch))
-    for path in glob.glob(os.path.join(ROOT, 'js', '*.js')) + glob.glob(os.path.join(ROOT, 'index.html')):
+    for path in glob.glob(os.path.join(ROOT, 'js', '**', '*.js'), recursive=True) + glob.glob(os.path.join(ROOT, 'index.html')):
         txt = open(path, encoding='utf-8').read()
         for ch in txt:
             if ord(ch) > 126:
@@ -59,8 +60,24 @@ def charset():
     return cs
 
 
-def build(bdf, name, cs, W=1024):
+def embolden(g):
+    # one-pixel smear to the right: used for glyphs the bold face lacks
+    w, h, xo, yo = g['bbx']
+    bits = []
+    for row in g['bits'][:h]:
+        v = int(row, 16) if row else 0
+        v = v | (v >> 1)
+        bits.append(format(v, '0%dx' % (len(row) or 2)))
+    return {'bbx': (w + 1 if (w + 1) <= len(g['bits'][0]) * 4 else w, h, xo, yo), 'bits': bits, 'adv': g['adv'] + 1}
+
+
+def build(bdf, name, cs, W=1024, fallback=None):
     glyphs, ascent, descent = parse_bdf(os.path.join(HERE, bdf))
+    if fallback:
+        fb, _, _ = parse_bdf(os.path.join(HERE, fallback))
+        for c in cs:
+            if c not in glyphs and c in fb and c > 32:
+                glyphs[c] = embolden(fb[c])
     missing = [c for c in cs if c not in glyphs and c > 32]
     codes = sorted(c for c in cs if c in glyphs)
     pad = 1
@@ -106,6 +123,6 @@ def build(bdf, name, cs, W=1024):
 
 if __name__ == '__main__':
     cs = charset()
-    for bdf, name in (('Galmuri11.bdf', 'galmuri11'), ('Galmuri9.bdf', 'galmuri9'), ('Galmuri11-Bold.bdf', 'galmuri11b')):
-        n, size, miss = build(bdf, name, cs)
+    for bdf, name, fb in (('Galmuri11.bdf', 'galmuri11', None), ('Galmuri9.bdf', 'galmuri9', None), ('Galmuri11-Bold.bdf', 'galmuri11b', 'Galmuri11.bdf')):
+        n, size, miss = build(bdf, name, cs, fallback=fb)
         print(name, n, size, 'missing:', ''.join(miss)[:80])

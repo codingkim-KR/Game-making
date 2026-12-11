@@ -27,6 +27,7 @@
         }
       }
       this.broken = new Set();
+      this.movers = [];         // moving one-way platforms (lifts): {x0, x1, top, dx, dy} in px, see mechanisms.js
     }
     // outside the map, edge cells extend outward (openings at edges stay open)
     get(tx, ty) {
@@ -82,10 +83,21 @@
     }
   }
 
+  // a mover under the feet: one-way, landed on only from above (top within the fall of this step)
+  function moverAt(room, b, prevBottom, y) {
+    if (!room.movers || !room.movers.length || b.dropT > 0) return null;
+    const l = b.x - b.w / 2, r = b.x + b.w / 2;
+    for (const m of room.movers) {
+      if (r <= m.x0 || l >= m.x1) continue;
+      if (prevBottom <= m.top + 0.01 + Math.max(0, -(m.dy || 0)) && y >= m.top) return m;
+    }
+    return null;
+  }
+
   function moveY(room, b, dy) {
     b.hitCeil = false;
     const wasGround = b.ground;
-    b.ground = false; b.onPlat = false;
+    b.ground = false; b.onPlat = false; b.mover = null;
     if (!dy) { probeGround(room, b); return; }
     const steps = Math.ceil(Math.abs(dy) / 7);
     const s = dy / steps;
@@ -102,6 +114,8 @@
             b.y = top; b.vy = 0; b.ground = true; b.onPlat = v === PLAT; return;
           }
         }
+        const mv = moverAt(room, b, prevBottom, b.y);
+        if (mv) { b.y = mv.top; b.vy = 0; b.ground = true; b.onPlat = true; b.mover = mv; return; }
       } else {
         const ry = Math.floor((b.y - b.h) / T);
         for (let c = c0; c <= c1; c++) if (room.solid(c, ry)) { b.y = (ry + 1) * T + b.h; b.vy = 0; b.hitCeil = true; return; }
@@ -112,6 +126,10 @@
 
   function probeGround(room, b) {
     if (b.vy < 0) return;
+    if (room.movers && room.movers.length && b.dropT <= 0) {
+      const l = b.x - b.w / 2, r = b.x + b.w / 2;
+      for (const m of room.movers) if (r > m.x0 && l < m.x1 && Math.abs(b.y - m.top) <= 0.6) { b.y = m.top; b.ground = true; b.onPlat = true; b.mover = m; return; }
+    }
     const [c0, c1] = colsOf(b);
     const ry = Math.floor((b.y + 0.5) / T);
     if (Math.abs(b.y - ry * T) > 0.6) return;

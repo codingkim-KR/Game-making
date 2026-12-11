@@ -1,0 +1,19 @@
+{
+ "id": "boss_knight",
+ "title": "기사단장과의 결투",
+ "loop": [
+  0.25,
+  76.039478
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -2.3,
+ "raw_peak": 7.38,
+ "raw_lufs": -6.2,
+ "duration": 76.669,
+ "bytes": 1227172,
+ "seam_maxdiff": 0.07476,
+ "seam_step": 0.02356,
+ "median_step": 0.00788,
+ "render_s": 48.7
+}
