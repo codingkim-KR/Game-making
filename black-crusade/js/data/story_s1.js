@@ -96,7 +96,7 @@
     { letterbox: false, hud: true },
     { do: w => BC.S1.startLoader(w) },
   ];
-  S.s1_commander_down = [
+  S.s1_commander_down = () => [
     { letterbox: true, hud: false },
     { wait: 500 },
     { who: '감독관', say: '...탄통이 비었다. 표찰을 잠그지 못했어.' },

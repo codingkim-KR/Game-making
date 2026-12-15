@@ -165,6 +165,7 @@ function run(name, seed) {
     }
     // ---------------------------------------------------------- act on plans due now
     let acted = false;
+    const goalX = S.goal ? S.goal(w) : null;
     for (const [key, pl] of plans) {
       if (pl.done || now < pl.pressAt) continue;
       if (now > pl.hitAt + 30) { plans.delete(key); continue; }
@@ -213,6 +214,12 @@ function run(name, seed) {
         if (Math.abs(d) > 60 && p.state === 'move' && rnd() < 0.15) inp.dodgeP = true;   // roll when it is far
       }
       else if (boss.state === 'cwind' && adx > 150) { /* hold position and watch the run */ }
+      else if (goalX != null && rnd() >= SK.greedy * 0.3) {
+        // a setup's goal(w) -> x: something other than the boss to strike (Neb: the lit post's lock while he stands behind a hostage)
+        const d = goalX - px;
+        if (Math.abs(d) > 20) { inp[d > 0 ? 'r' : 'l'] = true; if (Math.abs(d) > 90 && p.state === 'move' && rnd() < 0.06) inp.dodgeP = true; }
+        else { if (Math.sign(d) !== p.face && Math.abs(d) > 4) inp[d > 0 ? 'r' : 'l'] = true; inp.atkP = (now % 7 === 0); }
+      }
       else {
         const lowHp = p.hp < p.hpMax * SK.heal && p.flasks > 0;
         const bossBusy = boss.state === 'attack' && boss.atk && (boss.st - 1) >= boss.atk.act[1];
@@ -233,6 +240,7 @@ function run(name, seed) {
     for (const k of ['atkP', 'parryP', 'dodgeP', 'healP', 'heavyP', 'jumpP']) { if (inp[k] && prev[k]) inp[k] = false; }
     prev = { atkP: inp.atkP, parryP: inp.parryP, dodgeP: inp.dodgeP, healP: inp.healP, heavyP: inp.heavyP, jumpP: inp.jumpP };
     w.step(inp);
+    if (process.env.TRACE && now % +process.env.TRACE === 0) console.log(now, 'boss', boss.state, boss.atk ? boss.atk.id : '-', Math.round(boss.hp), 'x', Math.round(boss.b.x), 'p', p.state, Math.round(p.b.x), p.hp, goalX != null ? 'goal ' + Math.round(goalX) : '');
     w.events.length = 0;
     if (p.hp < lastHp) {
       hitsTaken++;
@@ -250,7 +258,7 @@ function run(name, seed) {
 
 for (const name of want) {
   const res = [];
-  for (let s = 1; s <= runs; s++) res.push(run(name, s * 101));
+  for (let s = 1; s <= runs; s++) { if (process.env.ONLY && +process.env.ONLY !== s) continue; res.push(run(name, s * 101)); }
   const wins = res.filter(r => r.win);
   const fmt = r => r.win ? `W ${(r.t / 60).toFixed(0)}s hit${r.hitsTaken} hp${r.minHp}` : `L ${(r.t / 60).toFixed(0)}s boss${Math.round((r.bossHp || 0) * 100)}%${r.phase ? ' ph' + r.phase : ''}${r.timeout ? ' TIMEOUT' : ''}${r.err ? ' ' + r.err : ''}`;
   const avgT = res.reduce((n, r) => n + r.t, 0) / res.length / 60;
