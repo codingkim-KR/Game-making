@@ -1,0 +1,122 @@
+{
+ "sfx:select": {
+  "url": "assets/audio/sfx_select.mp3"
+ },
+ "sfx:tick": {
+  "url": "assets/audio/sfx_tick.mp3"
+ },
+ "sfx:pause": {
+  "url": "assets/audio/sfx_pause.mp3"
+ },
+ "sfx:rewind": {
+  "url": "assets/audio/sfx_rewind.mp3"
+ },
+ "sfx:retry": {
+  "url": "assets/audio/sfx_retry.mp3"
+ },
+ "sfx:undo": {
+  "url": "assets/audio/sfx_undo.mp3"
+ },
+ "sfx:caught": {
+  "url": "assets/audio/sfx_caught.mp3"
+ },
+ "sfx:fall": {
+  "url": "assets/audio/sfx_fall.mp3"
+ },
+ "sfx:shatter": {
+  "url": "assets/audio/sfx_shatter.mp3"
+ },
+ "sfx:plate_on": {
+  "url": "assets/audio/sfx_plate_on.mp3"
+ },
+ "sfx:plate_off": {
+  "url": "assets/audio/sfx_plate_off.mp3"
+ },
+ "sfx:door_open": {
+  "url": "assets/audio/sfx_door_open.mp3"
+ },
+ "sfx:door_close": {
+  "url": "assets/audio/sfx_door_close.mp3"
+ },
+ "sfx:bridge": {
+  "url": "assets/audio/sfx_bridge.mp3"
+ },
+ "sfx:lever": {
+  "url": "assets/audio/sfx_lever.mp3"
+ },
+ "sfx:mirror": {
+  "url": "assets/audio/sfx_mirror.mp3"
+ },
+ "sfx:flash": {
+  "url": "assets/audio/sfx_flash.mp3"
+ },
+ "sfx:ignite": {
+  "url": "assets/audio/sfx_ignite.mp3"
+ },
+ "sfx:fizzle": {
+  "url": "assets/audio/sfx_fizzle.mp3"
+ },
+ "sfx:bell": {
+  "url": "assets/audio/sfx_bell.mp3"
+ },
+ "sfx:chime": {
+  "url": "assets/audio/sfx_chime.mp3"
+ },
+ "sfx:stun": {
+  "url": "assets/audio/sfx_stun.mp3"
+ },
+ "sfx:alert": {
+  "url": "assets/audio/sfx_alert.mp3"
+ },
+ "sfx:crack": {
+  "url": "assets/audio/sfx_crack.mp3"
+ },
+ "sfx:crumble": {
+  "url": "assets/audio/sfx_crumble.mp3"
+ },
+ "sfx:step": {
+  "url": "assets/audio/sfx_step.mp3"
+ },
+ "sfx:bandi": {
+  "url": "assets/audio/sfx_bandi.mp3"
+ },
+ "sfx:splash": {
+  "url": "assets/audio/sfx_splash.mp3"
+ },
+ "sfx:wind": {
+  "url": "assets/audio/sfx_wind.mp3"
+ },
+ "sfx:owl": {
+  "url": "assets/audio/sfx_owl.mp3"
+ },
+ "sfx:shadow": {
+  "url": "assets/audio/sfx_shadow.mp3"
+ },
+ "sfx:wave": {
+  "url": "assets/audio/sfx_wave.mp3"
+ },
+ "sfx:crystal": {
+  "url": "assets/audio/sfx_crystal.mp3"
+ },
+ "sfx:heal": {
+  "url": "assets/audio/sfx_heal.mp3"
+ },
+ "sfx:solve": {
+  "url": "assets/audio/sfx_solve.mp3"
+ },
+ "sfx:card": {
+  "url": "assets/audio/sfx_card.mp3"
+ },
+ "sfx:clock": {
+  "url": "assets/audio/sfx_clock.mp3"
+ },
+ "sfx:step_grass": {
+  "url": "assets/audio/sfx_step_grass.mp3"
+ },
+ "sfx:step_stone": {
+  "url": "assets/audio/sfx_step_stone.mp3"
+ },
+ "sfx:step_wood": {
+  "url": "assets/audio/sfx_step_wood.mp3"
+ }
+}

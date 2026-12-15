@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>윤슬: 새벽을 켜는 아이</title>
+<meta name="claude:search" content="꺼져 버린 등대를 다시 켜러 떠나는 아이의 이야기를 담은 탑다운 픽셀 아트 퍼즐 어드벤처 게임. 방마다 시간이 되감기고, 지난 시도의 내가 메아리가 되어 똑같이 움직이므로 과거의 나와 협력해 발판을 누르고 종을 울리고 감시자와 보스를 넘어선다. 바닷가 마을, 밤의 숲, 등대를 그린 따뜻한 도트 그래픽과 전용 음악, 한국어 대사. Time-loop cooperative puzzle game, top-down pixel art adventure.">
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0a14; overflow: hidden; touch-action: none; }
+  #game { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+  #noscript { color: #c7dcd0; font: 14px sans-serif; text-align: center; padding-top: 40vh; }
+  /* phones held upright: the game is wide, so suggest turning the phone (tap to dismiss) */
+  #rotate { display: none; position: fixed; left: 0; right: 0; top: 0; padding: 14px 16px; z-index: 10;
+    background: rgba(20, 16, 30, 0.92); color: #fdf3d0; font: 15px/1.5 sans-serif; text-align: center; }
+  @media (orientation: portrait) and (pointer: coarse) { #rotate.show { display: block; } }
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="rotate" class="show" onclick="this.classList.remove('show')">화면을 가로로 돌리면 더 크게 즐길 수 있어요 ↻<br><small style="color:#9babb2">(눌러서 닫기)</small></div>
+<script src="lib/phaser.min.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/bosses.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/bot.js"></script>
+<script src="js/story.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/music_manifest.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
