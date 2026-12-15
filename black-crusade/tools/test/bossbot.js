@@ -30,11 +30,12 @@ const SKILLS = {
 };
 const SK = SKILLS[skill];
 
-function freshState(room, extraFlags) {
+// extraProg: a setup's prog overrides (e.g. { hero: 'sein' } for cycle 2)
+function freshState(room, extraFlags, cyc, extraProg) {
   return {
-    v: 1, cycle: 1, room, flags: Object.assign({ form_chosen: true, seen_morg: true, seen_raul: true, seen_yard: true }, extraFlags || {}), rests: {}, taken: {}, broken: {}, visited: {}, respawn: null, playT: 0,
-    prog: { hero: 'erne', form, forms: [form], level, exp: 0, coin: 0, upgrade: 0, shards: 0, lifeShards: 0, flaskMax: 3, flasks: 3, res: 0,
-      abilities: { wall: true, swap: false, skills: false }, skills: [null, null], bonus: {}, items: {} },
+    v: 1, cycle: cyc || 1, room, flags: Object.assign({ form_chosen: true, seen_morg: true, seen_raul: true, seen_yard: true }, extraFlags || {}), rests: {}, taken: {}, broken: {}, visited: {}, respawn: null, playT: 0,
+    prog: Object.assign({ hero: 'erne', form, forms: [form], level, exp: 0, coin: 0, upgrade: 0, shards: 0, lifeShards: 0, flaskMax: 3, flasks: 3, res: 0,
+      abilities: { wall: true, swap: false, skills: false }, skills: [null, null], bonus: {}, items: {} }, extraProg || {}),
     startStory() {}, saveNow() {},
   };
 }
@@ -51,7 +52,7 @@ function overlap(a, b) { return a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1]
 
 function run(name, seed) {
   const S = SETUP[name];
-  const st = freshState(S.room, S.flags);
+  const st = freshState(S.room, S.flags, S.cycle, S.prog);
   const w = new B.World(st);
   w.rng = B.rng(seed);
   w.hooks = { story: () => {}, rest: () => {}, dead: () => {}, save: () => {} };
@@ -113,6 +114,32 @@ function run(name, seed) {
       if (!e.warn || seenEnts.has(e)) continue;
       seenEnts.set(e, now + ri(SK.recognise) + ri(SK.react) + (rnd() < SK.miss ? 9999 : 0));
     }
+    // aim lines (boss_loader.js: e.aimline, e.len, e.fireIn) and enemy projectiles in flight: noticed after a reaction delay, then
+    // answered (roll / parry) when the bolt is `lead` ticks from the knight
+    for (const e of w.ents) {
+      const isLine = e.aimline, isProj = e.proj && !e.warn && !e.reflected && e.vx && e.owner;
+      if (!isLine && !isProj) continue;
+      let th = seenEnts.get(e);
+      if (th == null) {
+        th = { at: now + (isLine ? ri(SK.recognise) : Math.floor(ri(SK.recognise) / 2)) + ri(SK.react), lead: ri(SK.lead), done: false, miss: rnd() < SK.miss, par: rnd() < SK.parry };
+        seenEnts.set(e, th);
+      }
+      if (th.done || th.miss || now < th.at || e.dead) continue;
+      let t;
+      if (isLine) {
+        const rel = (px - e.b.x) * e.face;
+        if (rel < -8 || rel > e.len + 8 || Math.abs(p.b.y - e.b.y) > 45) continue;
+        t = (e.fireIn || 0) + Math.max(0, rel) / 6;
+      } else {
+        const rel = (px - e.b.x) * Math.sign(e.vx);
+        if (rel < -4 || Math.abs(p.b.y - 26 - e.b.y) > 40) continue;
+        t = rel / Math.abs(e.vx);
+      }
+      if (t > th.lead) continue;
+      th.done = true;
+      if (th.par && (!isProj || e.grade === 'normal')) { plans.set('t' + now + Math.random(), { pressAt: now, hitAt: now + t, action: 'parry', id: 'bolt', kind: 'atk2' }); }
+      else plans.set('t' + now + Math.random(), { pressAt: now, hitAt: now + t, action: 'dodge', id: 'bolt', kind: 'atk2' });
+    }
     let escape = null;
     {
       const dangers = [];
@@ -162,6 +189,10 @@ function run(name, seed) {
           inp.dodgeP = true; inp[(dx > 0) === away ? 'l' : 'r'] = true; dodges++;
         }
         acted = true;
+      } else if (pl.kind === 'atk2') {
+        if (pl.action === 'parry') { inp.parryP = true; parryTries++; }
+        else { inp.dodgeP = true; inp[(dx > 0) === (rnd() < 0.7) ? 'l' : 'r'] = true; dodges++; }
+        acted = true;
       } else if (pl.kind === 'charge') {
         // armed: roll when the running beast's front is about `lead` ticks away
         if (!pl.lead) pl.lead = ri(SK.lead) + 2;
@@ -210,7 +241,7 @@ function run(name, seed) {
       killer[src] = (killer[src] || 0) + 1;
     }
     lastHp = p.hp; minHp = Math.min(minHp, p.hp);
-    if (S.won(w)) return { win: true, t: now, hitsTaken, parries: p.stats.parries, parryTries, dodges, minHp, lostSpars, healsUsed, killer };
+    if (S.won(w)) return { win: true, t: now, hitsTaken, parries: p.stats.parries, parryTries, dodges, minHp, lostSpars, healsUsed, killer, endHp: p.hp / p.hpMax, reason: S.reason ? S.reason(w) : null };
     if (name === 'rowen' && boss.state === 'stop') { lostSpars++; boss.resetSpar(); if (lostSpars >= 3) return { win: false, t: now, hitsTaken, bossHp: boss.hp / hp0, lostSpars, killer }; }
     if (p.state === 'dead') return { win: false, t: now, hitsTaken, bossHp: boss.hp / hp0, killer, phase: boss.phase };
   }
@@ -226,5 +257,13 @@ for (const name of want) {
   const kill = {};
   for (const r of res) for (const [k, v] of Object.entries(r.killer || {})) kill[k] = (kill[k] || 0) + v;
   console.log(`${name.padEnd(6)} ${form} L${level} ${skill}${god ? ' god' : ''}: ${wins.length}/${res.length} wins, avg ${avgT.toFixed(0)}s, hits by ${JSON.stringify(kill)}`);
-  if (verbose) console.log('   ' + res.map(fmt).join(' | '));
+  // survival encounters (setup.survival, setup.reason(w)): how the encounter ended and the HP left at its end
+  if (SETUP[name].survival) {
+    const ends = {};
+    for (const r of wins) ends[r.reason] = (ends[r.reason] || 0) + 1;
+    const hp = wins.map(r => Math.round(r.endHp * 100)).sort((a, b) => a - b);
+    const avg = hp.length ? Math.round(hp.reduce((a, b) => a + b, 0) / hp.length) : 0;
+    console.log(`   survival: ends ${JSON.stringify(ends)}, end HP avg ${avg}% [${hp.join(' ')}]`);
+  }
+  if (verbose) console.log('   ' + res.map(r => fmt(r) + (r.reason ? ' ' + r.reason + ' ' + Math.round(r.endHp * 100) + '%' : '')).join(' | '));
 }

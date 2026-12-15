@@ -33,7 +33,16 @@
   // cycle 1 cleared (set after the credits): kept apart from the save, so a new game that overwrites the save keeps
   // the 2회차 entry on the title. ?nosave runs (tests) keep it in memory only.
   BC.isCleared1 = () => { if (BC.cleared1Mem) return true; try { return localStorage.getItem(CLEARED1) === '1'; } catch (e) { return false; } };
-  BC.markCleared1 = () => { BC.cleared1Mem = true; if (BC.noSave) return; try { localStorage.setItem(CLEARED1, '1'); } catch (e) { } };
+  // with it the record of cycle 1's Erne ('blackcrusade.erne1' = {form, lineage}: the form in his hand at the end, the
+  // lineage of the ceremony); the demon Erne of cycle 2 fights with it (BC.erneRecord, js/sim/boss_erne.js)
+  BC.ERNE1_KEY = 'blackcrusade.erne1';
+  BC.markCleared1 = () => {
+    BC.cleared1Mem = true;
+    const pr = BC.state && BC.state.prog;
+    if (pr && pr.hero !== 'sein') BC.erne1Mem = { form: pr.form || (pr.forms && pr.forms[0]) || 'long', lineage: pr.lineage || null };
+    if (BC.noSave) return;
+    try { localStorage.setItem(CLEARED1, '1'); if (BC.erne1Mem) localStorage.setItem(BC.ERNE1_KEY, JSON.stringify(BC.erne1Mem)); } catch (e) { }
+  };
   const snap = name => { if (root.__snap) try { root.__snap(name); } catch (e) { } };   // test screenshots
   BC.CINEMA = BC.CINEMA || {};
 
