@@ -4,10 +4,12 @@
   const BC = root.BC;
   const T = BC.T;
 
-  // timing for an enemy attack from its animation sheet (BC.ANIM_MOBS[sheet].anims[anim])
+  // timing for an enemy attack from its animation sheet (BC.ANIM_MOBS[sheet].anims[anim]):
+  //  hit [i,j] -> act window; hits [[i,j],...] -> several windows (acts); box from the sheet when the
+  //  attack has none (or box:'auto'); shoot [frame, mx, my] -> projectile time and muzzle.
   const tcache = {};
   BC.mobAttack = function (def, a) {
-    const key = def.sheet + ':' + a.id;
+    const key = (def.id || '') + ':' + def.sheet + ':' + a.id;
     if (tcache[key]) return tcache[key];
     const sheet = BC.ANIM_MOBS && BC.ANIM_MOBS[def.sheet];
     const an = sheet && sheet.anims[a.anim || a.id];
@@ -16,14 +18,24 @@
       const d = an.frames.map(f => f[1]);
       const starts = []; let t = 0;
       for (const x of d) { starts.push(t); t += x; }
+      const win = h => [starts[h[0]], h[1] < d.length ? starts[h[1]] : t];
       const hit = a.hit || an.hit || [1, 2];
-      const act = [starts[hit[0]], hit[1] < d.length ? starts[hit[1]] : t];
-      info = Object.assign({ total: t, act, starts }, a);
-      if (a.act) info.act = a.act;
+      info = Object.assign({ total: t, starts }, a);
+      info.act = a.act || win(hit);
+      const hits = a.hits || (!a.hit && !a.act ? an.hits : null);
+      if (hits && hits.length) { info.acts = hits.map(win); info.act = [info.acts[0][0], info.acts[info.acts.length - 1][1]]; }
+      if ((!a.box || a.box === 'auto') && an.box) info.box = an.box;
+      if (a.proj && a.proj.t == null && an.shoot) {
+        info.proj = Object.assign({}, a.proj, { t: starts[an.shoot[0]] });
+        if (a.proj.ox == null) info.proj.ox = an.shoot[1];
+        if (a.proj.oy == null) info.proj.oy = an.shoot[2];
+      }
       if (a.total) info.total = a.total;
     } else {
       info = Object.assign({ total: 50, act: [24, 30] }, a);
+      if (info.box === 'auto') info.box = [0, -36, 30, 30];
     }
+    if (info.proj && info.proj.t == null) info.proj = Object.assign({}, info.proj, { t: info.act[0] });
     if (info.tele == null) info.tele = Math.max(0, info.act[0] - (a.grade === 'unblockable' ? 22 : a.grade === 'heavy' ? 18 : 14));
     tcache[key] = info;
     return info;
@@ -85,6 +97,21 @@
       }
       BC.phys.move(this.world.room, this.b);
       if (this.b.y > this.world.room.ph + 80 && this.state !== 'dead') { this.hp = 0; this.die(); this.remove = true; }
+    }
+
+    // cutscenes: no AI; walkTo/walkSpeed/faceAfter and hold (held anim) come from story steps
+    cutsceneTick() {
+      this.animT++;
+      if (this.flash > 0) this.flash--;
+      this.tele = 0;
+      const b = this.b;
+      if (this.walkTo != null) {
+        const dx = this.walkTo - b.x, sp = this.walkSpeed || this.def.walk || 1;
+        if (Math.abs(dx) > sp) { this.face = BC.sign(dx); b.vx = this.face * sp; this.play('walk', true); }
+        else { b.x = this.walkTo; b.vx = 0; this.walkTo = null; if (this.faceAfter) this.face = this.faceAfter; this.play(this.hold || 'idle', true); }
+      } else { b.vx = BC.approach(b.vx, 0, 0.4); if (this.hold) this.play(this.hold, true); else if (this.state !== 'dead' && this.anim !== 'idle' && !this.atk) this.play('idle', true); }
+      if (!this.def.fly) { if (!b.ground || b.vy < 0) b.vy = Math.min(b.vy + (this.def.grav || 0.34), 7); }
+      BC.phys.move(this.world.room, b);
     }
 
     // ------------------------------------------------ default melee brain
@@ -157,8 +184,15 @@
       if (a.lunge) for (const [lt, v] of a.lunge) if (t === lt) b.vx = this.face * v;
       if (a.hop) for (const [lt, vy, vx] of a.hop) if (t === lt) { b.vy = vy; if (vx != null) b.vx = this.face * vx; }
       if (a.track && t < a.act[0]) b.vx = BC.approach(b.vx, BC.sign(this.dx()) * a.track, 0.2);
-      if (t >= a.act[0] && t < a.act[1] && a.box) {
-        this.world.enemyAttack(this, { dmg: this.atkPow * (a.dmg || 1), grade: a.grade || 'normal', knock: a.knock || 2.4, launch: a.launch, id: a.id }, a.box);
+      const wins = a.acts || [a.act];
+      for (const wv of wins) {
+        if (t === wv[0]) {
+          if (a.acts) this.hitSet.clear();
+          this.world.event('eslash', { who: this, grade: a.grade || 'normal', kind: a.kind, x: b.x + this.face * 10, y: b.y - b.h * 0.6, big: !!this.def.big, id: a.id });
+        }
+        if (t >= wv[0] && t < wv[1] && a.box) {
+          this.world.enemyAttack(this, { dmg: this.atkPow * (a.dmg || 1), grade: a.grade || 'normal', knock: a.knock || 2.4, launch: a.launch, id: a.id }, a.box);
+        }
       }
       if (a.proj && t === a.proj.t) this.shoot(a.proj);
       if (a.onTick) a.onTick(this, t);
@@ -295,20 +329,43 @@
   }
 
   // ---------------------------------------------------------------- simple entities
+  // NPCs: talk = story id (or fn(game, npc) -> id); scripted: walkTo/speed/faceAfter, hold = held anim
   function npc(world, sp, x, y) {
-    return {
-      world, npc: true, b: new BC.Body(x + (sp.dx || 0), y, 12, 40), face: sp.face || -1, sheet: sp.sheet, anim: sp.anim || 'idle', animT: 0,
-      name: sp.name, talk: sp.talk, reach: sp.reach || 30, hidden: false,
-      interact() { if (this.talk) world.game.startStory && world.game.startStory(typeof this.talk === 'function' ? this.talk(world.game) : this.talk, { npc: this }); },
-      canInteract() { return !!this.talk && !this.hidden; },
-      tick() { this.animT++; if (sp.lookAt !== false && world.player) { const d = world.player.b.x - this.b.x; if (Math.abs(d) < 70) this.face = BC.sign(d) || this.face; } },
+    const base = sp.anim || 'idle';
+    const n = {
+      world, npc: true, tag: sp.tag, b: new BC.Body(x + (sp.dx || 0), y, sp.w || 12, sp.h || 40), face: sp.face || -1, sheet: sp.sheet, anim: base, animT: 0,
+      baseAnim: base, name: sp.name, talk: sp.talk, reach: sp.reach || 30, hidden: !!sp.hidden, solid: false,
+      walkTo: null, speed: 1, faceAfter: 0, hold: null,
+      interact() { if (this.talk) world.startStory(typeof this.talk === 'function' ? this.talk(world.game, this) : this.talk, { npc: this }); },
+      canInteract() { return !!this.talk && !this.hidden && this.walkTo == null; },
+      setAnim(a) { if (this.anim !== a) { this.anim = a; this.animT = 0; } },
+      tick() {
+        this.animT++;
+        const b = this.b;
+        if (this.walkTo != null) {
+          const dx = this.walkTo - b.x;
+          if (Math.abs(dx) > this.speed) { this.face = BC.sign(dx); b.vx = this.face * this.speed; this.setAnim(this.speed > 1.8 ? 'run' : 'walk'); }
+          else { b.x = this.walkTo; b.vx = 0; this.walkTo = null; if (this.faceAfter) this.face = this.faceAfter; this.setAnim(this.hold || this.baseAnim); }
+        } else {
+          b.vx = 0;
+          if (this.hold) this.setAnim(this.hold);
+          else if (sp.lookAt !== false && world.player && !this.hidden) { const d = world.player.b.x - b.x; if (Math.abs(d) < 70) this.face = BC.sign(d) || this.face; }
+        }
+        if (!sp.float) { if (!b.ground || b.vy < 0) b.vy = Math.min(b.vy + 0.34, 7); BC.phys.move(world.room, b); }
+        else b.x += b.vx;
+      },
     };
+    return n;
   }
   function rest(world, sp, x, y) {
     return {
-      world, rest: true, b: new BC.Body(x, y, 16, 32), face: 1, sheet: 'props', anim: 'altar', animT: 0, id: sp.id, reach: 28,
-      lit: !!(world.game.rests && world.game.rests[sp.id]),
-      interact() { world.game.rest && world.game.rest(this); },
+      world, rest: true, b: new BC.Body(x, y, 16, 32), face: 1, sheet: sp.sheet || 'props', anim: 'altar', animT: 0, id: sp.id || (world.room.id + ':rest'), reach: 28, tag: sp.tag,
+      get lit() { return !!(world.game.rests && world.game.rests[this.id]); },
+      // with the holy sword the altar opens its menu (rest / resonance skills / form pair: BC.C2.altarMenu)
+      interact() {
+        if (world.game.flags.sword_granted && BC.C2 && BC.C2.altarMenu) world.startStory([{ menu: w => BC.C2.altarMenu(w, this) }], { altar: this });
+        else world.rest(this);
+      },
       tick() { this.animT++; },
     };
   }
@@ -316,9 +373,19 @@
     const key = world.room.id + ':' + (sp.id || (x + ',' + y));
     if (world.game.taken && world.game.taken[key]) return null;
     return {
-      world, pickup: true, b: new BC.Body(x, y - 2, 10, 10), face: 1, sheet: 'props', anim: sp.item || 'shard', animT: 0, item: sp.item, amount: sp.amount || 1, key, reach: 22,
-      interact() { world.game.take && world.game.take(this); this.dead = true; this.remove = true; },
-      tick() { this.animT++; },
+      world, pickup: true, b: new BC.Body(x, y - 2, 10, 10), face: 1, sheet: sp.sheet || 'props', anim: sp.item || 'shard', animT: 0, item: sp.item || 'shard', amount: sp.amount || 1, key, reach: 22, tag: sp.tag,
+      name: sp.name, story: sp.story, manual: !!sp.manual,
+      // picked up by touch; `manual: true` pickups need the interact button instead
+      interact() { world.take(this); },
+      canInteract() { return this.manual; },
+      tick() {
+        this.animT++;
+        if (this.manual || this.dead || world.cutscene) return;
+        const p = world.player;
+        if (!p || p.state === 'dead') return;
+        const hb = p.hurtbox();
+        if (hb && BC.overlap(hb, [this.b.x - 7, this.b.y - 12, 14, 14])) world.take(this);
+      },
     };
   }
   function trigger(world, sp, x, y) {
@@ -332,7 +399,7 @@
           if (sp.once && world.game.flags[sp.once]) { this.fired = true; return; }
           this.fired = true;
           if (sp.once) world.game.flags[sp.once] = true;
-          if (sp.story) world.game.startStory && world.game.startStory(sp.story, {});
+          if (sp.story) world.startStory(sp.story, { trigger: this });
           if (sp.run) sp.run(world, this);
         }
       },
@@ -347,7 +414,7 @@
     return new Ctor(world, Object.assign({ id: sp.k }, def), x, y, sp);
   }
   function deco(world, sp, x, y) {
-    return { world, deco: true, b: new BC.Body(x, y, 8, 8), face: sp.face || 1, sheet: sp.sheet || 'props', anim: sp.anim, animT: 0, tick() { this.animT++; } };
+    return { world, deco: true, tag: sp.tag, b: new BC.Body(x, y, 8, 8), face: sp.face || 1, sheet: sp.sheet || 'props', anim: sp.anim, animT: 0, depth: sp.depth, tick() { this.animT++; } };
   }
   Object.assign(BC.ENT = BC.ENT || {}, { npc, rest, pickup, trigger, proj, enemy, deco });
 })(typeof window !== 'undefined' ? window : globalThis);

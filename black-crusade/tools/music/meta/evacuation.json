@@ -1,0 +1,19 @@
+{
+ "id": "evacuation",
+ "title": "무너지는 수도",
+ "loop": [
+  0.25,
+  74.096145
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -2.4,
+ "raw_peak": 10.44,
+ "raw_lufs": -3.36,
+ "duration": 74.736,
+ "bytes": 1196243,
+ "seam_maxdiff": 0.09318,
+ "seam_step": 0.02424,
+ "median_step": 0.00857,
+ "render_s": 64.9
+}

@@ -57,11 +57,26 @@ def mats_erne(dark=False):
     }
 
 
+def mats_sein():
+    """Sein (cycle 2): darker blue-grey steel and cloth, muted brass trim, dark teal scarf/lining."""
+    m = mats_erne()
+    m['steel'] = Material(['#11131c', '#252a39', '#434b5f', '#6b7589', '#9aa5b7', '#d3dbe4'],
+                          cut=[0.20, 0.35, 0.49, 0.63, 0.93], spec=0.5, shine=10, rim=0.35, amb=0.18)
+    m['cloth'] = Material(['#151922', '#283041', '#414e66', '#61708b', '#8796ae'],
+                          cut=[0.25, 0.45, 0.66, 0.86], rim=0.2, amb=0.25)
+    m['scarf'] = Material(['#0b1719', '#133234', '#1f4f50', '#336f6a'], cut=[0.3, 0.5, 0.75], amb=0.25)
+    m['red'] = m['scarf']
+    m['gold'] = Material(['#2c2116', '#5a4227', '#8b6a38', '#b99752', '#e0c88c'],
+                         cut=[0.25, 0.45, 0.68, 0.92], spec=0.45, shine=8, rim=0.2, amb=0.25)
+    m['leather'] = Material(['#18120f', '#2d2119', '#473427', '#664c38'], cut=[0.3, 0.5, 0.75], amb=0.3)
+    return m
+
+
 # ------------------------------------------------------------------ shapes
 def build_knight(kind='erne', weapon='long'):
     """kind: 'erne' | 'dark' (demon Erne) | 'sein'"""
     sk = skeleton()
-    ch = Character(sk, mats_erne(dark=(kind == 'dark')))
+    ch = Character(sk, mats_sein() if kind == 'sein' else mats_erne(dark=(kind == 'dark')))
     A = ch.add
     far = 0.24
     cd = 0.10   # cape sits in the body's shadow
@@ -75,6 +90,9 @@ def build_knight(kind='erne', weapon='long'):
     A('cape3', 'poly', 'cloth', 1.0, pts=[(-7.8, -12.6), (-2.0, -12.6), (-1.8, -8.6), (-3.2, -9.8), (-4.4, -7.8),
                                           (-5.8, -9.6), (-7.0, -8.0), (-8.2, -9.2)], bevel=2.0, group='cape', dim=cd)
     A('cape3', 'capsule', 'gold', 1.2, p0=(-7.6, -10.4), p1=(-2.2, -10.4), r0=0.5, flat_shade=1, group='cape', line=False)
+    if kind == 'sein':   # dark teal scarf tail flowing behind the neck, over the cape
+        A('cape0', 'poly', 'scarf', 1.6, pts=[(-5.0, -37.0), (-2.6, -37.2), (-3.6, -28.2), (-7.0, -28.4)], bevel=1.2, group='cape', dim=0.04)
+        A('cape1', 'poly', 'scarf', 1.6, pts=[(-7.0, -28.6), (-3.6, -28.4), (-5.0, -22.8), (-6.4, -20.6), (-7.6, -23.2)], bevel=1.2, group='cape', dim=0.04)
     # ---- far leg
     A('legB', 'capsule', 'steel', 10, p0=(-1.4, -21.5), p1=(-1.3, -12.2), r0=2.6, r1=2.1, dim=far)
     A('shinB', 'capsule', 'steel', 10, p0=(-1.3, -12.0), p1=(-1.6, -3.0), r0=2.1, r1=1.8, dim=far)
@@ -110,15 +128,19 @@ def build_knight(kind='erne', weapon='long'):
     # ---- neck, scarf, head
     A('head', 'capsule', 'steel', 29, p0=(0.2, -38.4), p1=(0.4, -36.0), r0=2.6)
     A('torso', 'poly', 'scarf', 31, pts=[(-5.4, -37.6), (2.6, -38.0), (3.9, -35.4), (1.2, -33.2), (-2.8, -32.8), (-5.6, -33.8)], bevel=1.8)
-    helm = [(-3.0, -47.6), (2.4, -47.9), (3.6, -46.4), (3.9, -41.8), (5.6, -38.7), (5.3, -37.9), (-5.0, -37.9),
-            (-5.3, -38.7), (-3.8, -41.8), (-3.8, -46.4)]
-    A('head', 'poly', 'steel', 33, pts=helm, bevel=3.2)
-    A('head', 'capsule', 'gold', 33.4, p0=(-4.8, -38.5), p1=(5.0, -38.5), r0=0.55, flat_shade=2, line=False)
-    A('head', 'capsule', 'dark', 33.6, p0=(1.0, -43.4), p1=(4.4, -43.4), r0=0.6, line=False)
-    A('head', 'capsule', 'dark', 33.6, p0=(2.8, -43.2), p1=(2.8, -39.8), r0=0.55, line=False)
+    if kind == 'sein':
+        armet_shapes(ch)
+    else:
+        helm = [(-3.0, -47.6), (2.4, -47.9), (3.6, -46.4), (3.9, -41.8), (5.6, -38.7), (5.3, -37.9), (-5.0, -37.9),
+                (-5.3, -38.7), (-3.8, -41.8), (-3.8, -46.4)]
+        A('head', 'poly', 'steel', 33, pts=helm, bevel=3.2)
+        A('head', 'capsule', 'gold', 33.4, p0=(-4.8, -38.5), p1=(5.0, -38.5), r0=0.55, flat_shade=2, line=False)
+        A('head', 'capsule', 'dark', 33.6, p0=(1.0, -43.4), p1=(4.4, -43.4), r0=0.6, line=False)
+        A('head', 'capsule', 'dark', 33.6, p0=(2.8, -43.2), p1=(2.8, -39.8), r0=0.55, line=False)
     # ---- near arm
     A('armF', 'capsule', 'steel', 40, p0=(1.2, -33.0), p1=(1.6, -26.6), r0=2.0, r1=1.8)
-    A('armF', 'capsule', 'red', 40.4, p0=(1.25, -31.0), p1=(1.35, -29.4), r0=2.25, line=False)
+    if kind != 'sein':
+        A('armF', 'capsule', 'red', 40.4, p0=(1.25, -31.0), p1=(1.35, -29.4), r0=2.25, line=False)
     A('foreF', 'ellipse', 'steel', 40.6, c=(1.8, -26.6), rx=1.9, ry=1.8)
     A('foreF', 'capsule', 'steel', 40, p0=(1.6, -26.6), p1=(2.0, -21.0), r0=1.8, r1=1.6)
     A('foreF', 'capsule', 'gold', 40.3, p0=(1.95, -22.2), p1=(2.05, -21.4), r0=1.85, flat_shade=2, line=False)
@@ -129,6 +151,23 @@ def build_knight(kind='erne', weapon='long'):
     A('armF', 'ellipse', 'gold', 41.3, c=(0.4, -35.6), rx=0.9, ry=0.9, line=False)
     weapon_shapes(ch, weapon)
     return ch
+
+
+def armet_shapes(ch):
+    """Sein's round armet: rounded skull with a low comb, beaked visor with an eye slit, visor pivot,
+    rondel at the nape, flared bevor."""
+    A = ch.add
+    A('head', 'ellipse', 'steel', 33, c=(0.0, -43.4), rx=4.4, ry=4.5, bevel=3)
+    A('head', 'poly', 'steel', 33.1, pts=[(-4.4, -42.0), (4.2, -41.6), (5.0, -38.6), (4.6, -37.7), (-4.8, -37.8),
+                                         (-5.0, -39.0)], bevel=2.0)
+    A('head', 'poly', 'steel', 33.3, pts=[(-2.8, -47.6), (1.6, -48.2), (2.6, -47.6), (0.8, -47.0), (-2.8, -47.0)], bevel=0.8)
+    A('head', 'poly', 'steel', 33.5, pts=[(1.0, -45.9), (4.0, -45.7), (5.9, -43.9), (6.9, -41.8), (6.0, -39.8),
+                                         (3.9, -38.8), (1.2, -39.2)], bevel=1.6)
+    A('head', 'capsule', 'dark', 33.7, p0=(1.7, -43.9), p1=(6.1, -43.4), r0=0.62, line=False)
+    A('head', 'capsule', 'dark', 33.7, p0=(4.6, -41.0), p1=(5.6, -40.8), r0=0.4, line=False)
+    A('head', 'ellipse', 'gold', 33.7, c=(0.9, -42.5), rx=0.75, ry=0.75, line=False)
+    A('head', 'ellipse', 'steel', 32.8, c=(-4.6, -40.0), rx=1.2, ry=1.6, bevel=1)
+    A('head', 'capsule', 'gold', 33.6, p0=(-4.6, -38.5), p1=(4.8, -38.3), r0=0.5, flat_shade=2, line=False)
 
 
 def weapon_shapes(ch, weapon):

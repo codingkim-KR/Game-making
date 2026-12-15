@@ -1,0 +1,19 @@
+{
+ "id": "boss_garrick",
+ "title": "잿빛 성채의 가릭",
+ "loop": [
+  0.25,
+  87.522721
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -2.2,
+ "raw_peak": 10.79,
+ "raw_lufs": -3.63,
+ "duration": 88.163,
+ "bytes": 1411074,
+ "seam_maxdiff": 0.01569,
+ "seam_step": 0.00641,
+ "median_step": 0.00693,
+ "render_s": 85.5
+}

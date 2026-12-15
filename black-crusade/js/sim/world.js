@@ -18,6 +18,8 @@
       this.pending = null;        // room transition request
       this.lock = null;           // arena lock {x0,x1} while a boss/ambush is alive
       this.paused = false;
+      this.hooks = {};            // set by the view: story(id, ctx), rest(altar), dead(), save()
+      this.musicOverride = undefined;   // undefined: room music; null: silence; id: that track
     }
 
     event(type, data) { this.events.push(Object.assign({ type, t: this.tick }, data || {})); }
@@ -31,11 +33,19 @@
       this.ents = [];
       this.lock = null;
       this.pending = null;
-      this.roomT = 0;
+      this.roomT = 0; this._groundT = 0;
+      this.hitstop = 0;
+      if (!(entry && entry.keepMusic)) this.musicOverride = undefined;
       const g = this.game;
       g.room = roomId;
       g.visited = g.visited || {};
       g.visited[roomId] = true;
+      // walls broken earlier stay broken
+      if (g.broken) for (const k in g.broken) {
+        if (k.indexOf(roomId + ':') !== 0) continue;
+        const xy = k.slice(roomId.length + 1).split(',');
+        this.room.set(+xy[0], +xy[1], BC.TILE.E); this.room.broken.add(xy[0] + ',' + xy[1]);
+      }
       // spawn entities from marks
       const legend = def.legend || {};
       for (const m of this.room.marks) {
@@ -74,6 +84,7 @@
       p.lastSafe = { x: px, y: py };
       p.b.ground = false;
       BC.phys.probeGround(this.room, p.b);
+      this.entry = { room: roomId, x: px, y: py, face: p.face };
       this.event('room', { id: roomId });
       if (def.onEnter) def.onEnter(this);
       return this;
@@ -102,9 +113,13 @@
       this.roomT++;
       const p = this.player;
       p.tick(inp);
+      this._groundT = p.b.ground ? (this._groundT || 0) + 1 : 0;   // consecutive ticks the player has stood on ground
       for (let i = 0; i < this.ents.length; i++) {
         const e = this.ents[i];
-        if (!e.dead) e.tick();
+        if (e.dead) continue;
+        // during cutscenes enemies only animate (and walk where the story sends them)
+        if (this.cutscene && e.enemy && !e.scripted) { if (e.cutsceneTick) e.cutsceneTick(); else e.animT++; continue; }
+        e.tick();
       }
       if (this.ents.some(e => e.dead && e.remove)) this.ents = this.ents.filter(e => !(e.dead && e.remove));
       this.hazards();
@@ -153,8 +168,11 @@
       if (!edge) return;
       const d = this.doorAt(edge, coord);
       if (!d) { if (edge === 'L') b.x = 2; if (edge === 'R') b.x = room.pw - 2; return; }
-      const link = (room.def.doors || {})[d.ch];
-      if (!link) return;
+      // a door link is [room, door mark], {room, x, y, face} (px) or fn(game, world) -> either | null (shut)
+      let link = (room.def.doors || {})[d.ch];
+      if (typeof link === 'function') link = link(this.game, this);
+      if (!link) { if (edge === 'L') b.x = 2; if (edge === 'R') b.x = room.pw - 2; return; }
+      if (!Array.isArray(link)) { this.pending = Object.assign({ edge, face: p.face }, link); return; }
       this.pending = { room: link[0], door: link[1], edge, vy: edge === 'U' ? -6.4 : edge === 'B' ? b.vy : undefined, face: p.face };
     }
 
@@ -176,7 +194,13 @@
       this.lastPlayerBox = hb;
       let any = false;
       for (const e of this.ents) {
-        if (e.dead || !e.hurtbox || p.hitSet.has(e)) continue;
+        if (e.dead || p.hitSet.has(e)) continue;
+        if (e.struck) {   // mechanisms (bells, levers): struck once per swing, no damage, no resonance
+          const sb = e.strikeBox && e.strikeBox();
+          if (sb && BC.overlap(hb, sb)) { p.hitSet.add(e); e.struck(p, mi, hb); }
+          continue;
+        }
+        if (!e.hurtbox) continue;
         const hu = e.hurtbox();
         if (!hu || !BC.overlap(hb, hu)) continue;
         p.hitSet.add(e);
@@ -202,8 +226,12 @@
       const prog = this.game.prog;
       const W = BC.WEAPONS[p.form];
       const from = BC.sign(e.b.x - p.b.x) || p.face;
-      // guard (shields) blocks frontal light hits
-      if (e.guarding && e.guarding(p, mi)) {
+      // guard (shields) blocks frontal light hits; guard-breaking skills (breakGuard) go through and
+      // crack the guard instead
+      if (mi.breakGuard && e.def && e.def.guard && !e.shieldBroken && e.postureDmg && BC.sign(p.b.x - e.b.x) === e.face) {
+        e.postureDmg(W.post * mi.post * 0.8, p);
+        this.event('guard_break', { x: e.b.x - from * 6, y: e.b.y - e.b.h * 0.6, dir: from });
+      } else if (e.guarding && e.guarding(p, mi)) {
         const post = W.post * mi.post * 0.8;
         e.postureDmg(post, p);
         this.hitstop = Math.max(this.hitstop, 3);
@@ -223,7 +251,7 @@
       if (mi.pogo) { p.b.vy = -5.8; p.airDodge = 1; this.event('pogo', { x: p.b.x, y: p.b.y }); }
       const cx = BC.clamp(p.b.x + p.face * 18, e.b.x - e.b.w / 2, e.b.x + e.b.w / 2);
       const cy = BC.clamp(hb[1] + hb[3] / 2, e.b.y - e.b.h, e.b.y - 4);
-      this.event('hit', { x: cx, y: cy, dir: from, dmg, heavy: !!mi.heavyHit, kill: res === 'killed', target: e, mat: e.mat || 'flesh' });
+      this.event('hit', { x: cx, y: cy, dir: from, dmg, heavy: !!mi.heavyHit, kill: res === 'killed', target: e, mat: e.mat || 'flesh', skill: p.state === 'skill' || !!mi.skill });
       if (res === 'killed') {
         p.stats.kills++;
         p.gainRes(e.elite ? 15 : 6);
@@ -256,7 +284,51 @@
       return out;
     }
 
-    onPlayerDead() { this.event('player_dead'); if (this.game.onDeath) this.game.onDeath(this); }
+    onPlayerDead() { this.event('player_dead'); if (this.hooks.dead) this.hooks.dead(this); else if (this.game.onDeath) this.game.onDeath(this); }
+
+    // ---------------------------------------------------------------- story / progress helpers
+    startStory(id, ctx) {
+      if (this.hooks.story) return this.hooks.story(id, ctx || {});
+      if (this.game.startStory) return this.game.startStory(id, ctx || {});
+      return null;
+    }
+    setMusic(id, fade) { this.musicOverride = id == null ? null : id; this.musicFade = fade; }
+    clearMusic(fade) { this.musicOverride = undefined; this.musicFade = fade; }
+    findTag(tag) {
+      if (tag === 'player') return this.player;
+      if (tag && typeof tag === 'object') return tag;
+      return this.ents.find(e => e.tag === tag && !(e.dead && e.remove)) || null;
+    }
+    setRespawn(x, y, face) { this.game.respawn = { room: this.room.id, x, y, face: face || 1 }; }
+    // rest altar: full heal, flasks, respawn point; the view saves and resets the room's enemies
+    rest(altar) {
+      const g = this.game, p = this.player;
+      g.rests = g.rests || {}; g.rests[altar.id] = true;
+      this.setRespawn(p.b.x, p.b.y, p.face);
+      p.hpMax = BC.heroHpMax(g.prog); p.hp = p.hpMax; p.flasks = g.prog.flaskMax; p.snapshot();
+      p.b.vx = 0; p.setState('kneel', 'kneel');
+      this.event('rest', { x: altar.b.x, y: altar.b.y - 16, altar });
+      if (this.hooks.rest) this.hooks.rest(altar);
+    }
+    take(pk) {
+      const g = this.game, pr = g.prog, p = this.player;
+      g.taken = g.taken || {}; g.taken[pk.key] = true;
+      const n = pk.amount || 1;
+      switch (pk.item) {
+        case 'coin': pr.coin = (pr.coin || 0) + n; break;
+        case 'shard': pr.shards = (pr.shards || 0) + n; break;
+        case 'life': {
+          pr.lifeShards = (pr.lifeShards || 0) + n;
+          const old = p.hpMax; p.hpMax = BC.heroHpMax(pr); p.hp += p.hpMax - old; break;
+        }
+        case 'flask': pr.flaskMax = (pr.flaskMax || 3) + n; p.flasks += n; break;
+        case 'fragment': pr.fragments = (pr.fragments || 0) + n; break;   // 전승 파편: one more skill at an altar
+        default: pr.items = pr.items || {}; pr.items[pk.item] = (pr.items[pk.item] || 0) + n;
+      }
+      pk.dead = true; pk.remove = true;
+      this.event('pickup', { item: pk.item, amount: n, x: pk.b.x, y: pk.b.y, name: pk.name });
+      if (pk.story) this.startStory(pk.story, { pickup: pk });
+    }
 
     // nearest interactable for the prompt
     interactable() {
@@ -275,4 +347,17 @@
   }
   BC.World = World;
   BC.ENT = BC.ENT || {};
+
+  // experience: need = 100 + 20 x (L - 1) per level (consumed on level up)
+  BC.expNeed = L => 100 + 20 * (L - 1);
+  BC.checkLevel = function (world) {
+    const pr = world.game.prog;
+    let up = 0;
+    while ((pr.exp || 0) >= BC.expNeed(pr.level) && pr.level < 99) { pr.exp -= BC.expNeed(pr.level); pr.level++; up++; }
+    if (!up) return 0;
+    const p = world.player;
+    if (p) { const old = p.hpMax; p.hpMax = BC.heroHpMax(pr); p.hp = Math.min(p.hpMax, p.hp + (p.hpMax - old)); }
+    world.event('level', { level: pr.level, x: p ? p.b.x : 0, y: p ? p.b.y - 50 : 0 });
+    return up;
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

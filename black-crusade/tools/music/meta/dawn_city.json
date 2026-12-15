@@ -1,0 +1,19 @@
+{
+ "id": "dawn_city",
+ "title": "새벽도의 아침",
+ "loop": [
+  0.25,
+  90.25
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -4.0,
+ "raw_peak": 0.89,
+ "raw_lufs": -11.27,
+ "duration": 90.88,
+ "bytes": 1454542,
+ "seam_maxdiff": 0.09602,
+ "seam_step": 0.06294,
+ "median_step": 0.01022,
+ "render_s": 41.6
+}

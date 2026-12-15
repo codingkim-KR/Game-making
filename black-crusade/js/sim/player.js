@@ -38,7 +38,7 @@
       this.combo = null; this.move = null; this.mi = null; this.hitSet = new Set();
       this.charge = 0; this.counterT = 0; this.landT = 0; this.jumpHeld = false;
       this.lastSafe = { x, y }; this.safeT = 0;
-      this.skillCd = [0, 0];
+      this.skillCd = [0, 0]; this.skill = null; this.skillD = null; this.skillTotal = 0; this.swapT = 0;
       this.ledgeAt = null; this.climbTo = null;
       this.ctrl = true;                 // false during cutscenes
       this.script = null;               // {walkTo, face, anim}
@@ -55,6 +55,7 @@
     // ---------------------------------------------------------------- tick
     tick(inp) {
       const b = this.b;
+      if (!this.ctrl && this.script && (this.script.walkTo != null || this.script.anim) && this.state !== 'dead') { this.tickScript(); return; }
       if (!this.ctrl) inp = this.scriptInput();
       // input buffers
       if (inp.jumpP) this.jbuf = K.JBUF; else if (this.jbuf > 0) this.jbuf--;
@@ -70,6 +71,7 @@
       if (this.hangGrace > 0) this.hangGrace--;
       if (this.counterT > 0) this.counterT--;
       if (this.landT > 0) this.landT--;
+      if (this.swapT > 0) this.swapT--;
       for (let i = 0; i < 2; i++) if (this.skillCd[i] > 0) this.skillCd[i]--;
       this.iframe = false;
       this.st++;
@@ -174,7 +176,7 @@
       }
       if (this.hbuf > 0 && b.ground) { this.hbuf = 0; return this.startMove('heavy'); }
       if (inp.healP && b.ground && this.flasks > 0 && this.hp < this.hpMax) { this.setState('heal', 'heal'); this.emit('heal_start'); return true; }
-      if (inp.swapP && ab.swap) { this.cycleForm(); }
+      if (inp.swapP && ab.swap && this.prog.forms.length > 1) { this.cycleForm(); }
       if ((inp.s1P || inp.s2P) && ab.skills) {
         const slot = inp.s1P ? 0 : 1;
         const id = this.prog.skills[slot];
@@ -182,20 +184,43 @@
           const sk = BC.SKILLS[id];
           if (this.skillCd[slot] <= 0 && this.res >= sk.cost && (!sk.cond || sk.cond(this))) {
             this.res -= sk.cost; this.skillCd[slot] = sk.cd * 60;
-            this.skill = sk; this.setState('skill', sk.anim);
-            this.hitSet.clear(); this.emit('skill', { id });
+            this.startSkill(sk);
             return true;
-          } else this.emit('skill_no', { slot });
+          } else this.emit('skill_no', { slot, id, cd: this.skillCd[slot] > 0 });
         }
       }
       return false;
     }
 
+    // resonance skill (js/data/skills.js): sk.start(p, d) now, sk.tick(p, t, inp, d) each tick until
+    // it returns 'end' or sk.total(p) ticks pass; d is per-use scratch data
+    startSkill(sk) {
+      const sd = BC.ANIM_KNIGHTS && BC.ANIM_KNIGHTS[this.sheet];
+      this.skill = sk; this.skillD = {};
+      this.skillTotal = typeof sk.total === 'function' ? sk.total(this) : (sk.total || 30);
+      this.setState('skill', sd && sd.anims[sk.anim] ? sk.anim : 'a1');
+      this.move = 'skill_' + sk.id; this.hitSet.clear();
+      this.abuf = 0; this.hbuf = 0;
+      this.stats.uses['skill_' + sk.id] = (this.stats.uses['skill_' + sk.id] || 0) + 1;
+      this.emit('skill', { id: sk.id, form: this.form });
+      if (sk.start) sk.start(this, this.skillD);
+    }
+
+    // swap to the other prepared form; a short flourish (the view draws it) and no lost momentum
     cycleForm() {
       const forms = this.prog.forms;
       const i = forms.indexOf(this.form);
       this.setForm(forms[(i + 1) % forms.length]);
-      this.abuf = 0; this.emit('swap', { form: this.form });
+      this.abuf = 0; this.swapT = 16; this.emit('swap', { form: this.form });
+    }
+
+    // a move with altered numbers (skills: the stance's riposte)
+    startMoveWith(id, mi) {
+      this.move = id; this.mi = mi; this.hitSet.clear();
+      this.setState('attack', mi.anim);
+      this.charge = 0;
+      this.emit('swing', { id, form: this.form });
+      return true;
     }
 
     startMove(id) {
@@ -233,6 +258,7 @@
         this.setState('charge', 'charge'); this.charge = 0; this.emit('charge_start'); return;
       }
       // hit
+      if (t === mi.act[0]) this.emit('slash', { id: this.move, form: this.form, heavy: !!mi.heavyHit, anim: mi.anim });
       if (t >= mi.act[0] && t < mi.act[1]) {
         this.world.playerAttack(this, mi);
       }
@@ -258,7 +284,7 @@
       this.gravity(inp, 1);
       BC.phys.move(this.world.room, b);
       this.charge++;
-      if (this.charge === 30) this.emit('charge_full_soon');
+      if (this.charge === 42) this.emit('charge_full');
       if (!inp.heavy || this.charge >= 60) {
         const lvl = Math.min(1, this.charge / 60);
         const mi = Object.assign({}, BC.moveInfo(this.sheet, this.form, 'release'));
@@ -313,7 +339,10 @@
       if (this.st >= K.PARRY_T) { this.parryCd = K.PARRY_CD - K.PARRY_T > 0 ? K.PARRY_CD - K.PARRY_T : 0; this.setState('move'); }
     }
 
-    parrying() { return this.state === 'parry' && this.st <= this.parryWindow(); }
+    parrying() {
+      if (this.state === 'skill') return !!(this.skill.window && this.skill.window(this, this.skillD));
+      return this.state === 'parry' && this.st <= this.parryWindow();
+    }
 
     onParry(src) {
       this.setState('riposte', 'riposte');
@@ -339,6 +368,28 @@
       this.gravity(inp, 1);
       BC.phys.move(this.world.room, b);
       if (this.st >= K.HURT) this.setState('move');
+    }
+
+    // held fast (a smuggler's net, ch5): no walking, jumping, dodging or parrying for t ticks; each
+    // attack press tears at the cords (-8 ticks); a hit ends it (takeHit -> hurt). The source may
+    // pull on the line through rootVx. Returns false when it cannot take hold (i-frames, cutscene...).
+    root(t, src) {
+      if (this.state === 'dead' || this.iframe || this.inv > 0 || !this.ctrl) return false;
+      this.rootT = t; this.rootSrc = src || null; this.rootVx = 0;
+      this.charge = 0; this.combo = null; this.b.vx = 0;
+      const sd = BC.ANIM_KNIGHTS && BC.ANIM_KNIGHTS[this.sheet];
+      this.setState('rooted', sd && sd.anims.pain ? 'pain' : 'hurt');
+      this.emit('rooted', { t });
+      return true;
+    }
+
+    st_rooted(inp) {
+      const b = this.b;
+      b.vx = BC.approach(b.vx, this.rootVx || 0, 0.5);
+      this.gravity(inp, 1);
+      BC.phys.move(this.world.room, b);
+      if (inp.atkP) { this.rootT -= 8; this.emit('root_tear'); }
+      if (--this.rootT <= 0) { this.rootT = 0; this.rootVx = 0; this.abuf = 0; this.setState('move'); this.emit('root_free'); }
     }
 
     st_heal(inp) {
@@ -387,8 +438,9 @@
 
     st_skill(inp) {
       const sk = this.skill;
-      sk.tick(this, this.st - 1, inp);
-      if (this.st >= sk.total) this.setState('move');
+      const r = sk.tick(this, this.st - 1, inp, this.skillD);
+      if (this.state !== 'skill') return;      // the skill switched state itself (stance riposte)
+      if (r === 'end' || this.st >= this.skillTotal) { this.iframe = false; this.setState('move'); }
     }
 
     st_dead() {
@@ -421,8 +473,10 @@
       if (this.inv > 0) return 'none';
       const facing = BC.sign(src.x - this.b.x) === this.face || Math.abs(src.x - this.b.x) < 4;
       if (this.parrying() && facing && atk.grade !== 'unblockable') {
-        if (atk.grade !== 'heavy' || BC.WEAPONS[this.form].parryHeavy) {
-          this.onParry(src);
+        const sk = this.state === 'skill' ? this.skill : null;
+        if (atk.grade !== 'heavy' || BC.WEAPONS[this.form].parryHeavy || (sk && sk.parryAll)) {
+          if (sk && sk.onParry) { this.stats.parries++; this.gainRes(6); sk.onParry(this, src, this.skillD); }
+          else this.onParry(src);
           return 'parried';
         }
       }
@@ -462,6 +516,38 @@
     emit(type, data) { this.world.event(type, Object.assign({ who: this, x: this.b.x, y: this.b.y }, data || {})); }
 
     // ---------------------------------------------------------------- scripted control
+    // cutscenes: this.script = {walkTo: x, speed, face, anim} (anim = held animation once arrived)
+    tickScript() {
+      const b = this.b, s = this.script;
+      this.st++; this.animT += this.animSpeed;
+      if (this.inv > 0) this.inv--;
+      if (s.walkTo != null) {
+        const dx = s.walkTo - b.x, sp = s.speed || 1.1;
+        if (Math.abs(dx) > Math.max(1.5, sp)) {
+          this.face = dx > 0 ? 1 : -1;
+          b.vx = this.face * sp;
+          if (this.state !== 'move') this.setState('move');
+          this.play(sp > 1.8 ? 'run' : 'walk', true);
+        } else {
+          b.x = s.walkTo; b.vx = 0; s.walkTo = null;
+          if (s.face) this.face = s.face;
+          if (!s.anim) this.play('idle', true);
+        }
+      } else b.vx = BC.approach(b.vx, 0, K.DEC);
+      if (s.walkTo == null && s.anim) { if (this.state !== 'idle') this.setState('idle'); this.play(s.anim, true); }
+      this.gravity({ jump: false }, 1);
+      BC.phys.move(this.world.room, b);
+    }
+    // persistent stats live in prog between rooms and saves
+    snapshot() { this.prog.hp = this.hp; this.prog.flasks = this.flasks; this.prog.res = this.res; }
+    restore(full) {
+      this.hpMax = BC.heroHpMax(this.prog);
+      if (full) { this.hp = this.hpMax; this.flasks = this.prog.flaskMax; }
+      else { this.hp = this.prog.hp != null ? Math.min(this.prog.hp, this.hpMax) : this.hpMax; this.flasks = this.prog.flasks != null ? this.prog.flasks : this.prog.flaskMax; }
+      this.res = this.prog.res || 0;
+      this.inv = 0; this.charge = 0; this.combo = null; this.script = null; this.ctrl = true;
+      this.setState('move', 'idle');
+    }
     scriptInput() {
       const s = this.script, inp = {};
       if (s && s.walkTo != null) {

@@ -1,0 +1,19 @@
+{
+ "id": "karden",
+ "title": "마왕 카르덴",
+ "loop": [
+  0.25,
+  91.678571
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -2.0,
+ "raw_peak": 12.7,
+ "raw_lufs": -2.84,
+ "duration": 92.317,
+ "bytes": 1477529,
+ "seam_maxdiff": 0.05978,
+ "seam_step": 0.03467,
+ "median_step": 0.00595,
+ "render_s": 54.2
+}

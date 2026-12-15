@@ -1,0 +1,19 @@
+{
+ "id": "salt_lake",
+ "title": "염호 나루",
+ "loop": [
+  0.25,
+  88.945646
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -4.8,
+ "raw_peak": 2.55,
+ "raw_lufs": -9.9,
+ "duration": 89.574,
+ "bytes": 1433644,
+ "seam_maxdiff": 0.10573,
+ "seam_step": 0.03675,
+ "median_step": 0.0108,
+ "render_s": 67.3
+}

@@ -1,0 +1,19 @@
+{
+ "id": "ending_keep",
+ "title": "다음 서약",
+ "loop": [
+  0.25,
+  90.25
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -5.0,
+ "raw_peak": -1.42,
+ "raw_lufs": -13.9,
+ "duration": 90.88,
+ "bytes": 1454542,
+ "seam_maxdiff": 0.03946,
+ "seam_step": 0.03196,
+ "median_step": 0.00711,
+ "render_s": 31.5
+}

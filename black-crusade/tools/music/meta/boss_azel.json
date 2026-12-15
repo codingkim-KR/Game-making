@@ -1,0 +1,19 @@
+{
+ "id": "boss_azel",
+ "title": "최초의 용사",
+ "loop": [
+  0.25,
+  80.25
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -2.1,
+ "raw_peak": 10.22,
+ "raw_lufs": -3.74,
+ "duration": 80.901,
+ "bytes": 1294881,
+ "seam_maxdiff": 0.05731,
+ "seam_step": 0.04043,
+ "median_step": 0.00731,
+ "render_s": 50.7
+}

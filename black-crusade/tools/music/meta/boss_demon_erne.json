@@ -1,0 +1,19 @@
+{
+ "id": "boss_demon_erne",
+ "title": "마왕 에른",
+ "loop": [
+  0.25,
+  72.25
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -2.2,
+ "raw_peak": 11.39,
+ "raw_lufs": -1.64,
+ "duration": 72.882,
+ "bytes": 1166568,
+ "seam_maxdiff": 0.05568,
+ "seam_step": 0.01253,
+ "median_step": 0.00632,
+ "render_s": 58.3
+}

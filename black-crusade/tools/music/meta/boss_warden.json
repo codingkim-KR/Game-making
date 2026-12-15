@@ -1,0 +1,19 @@
+{
+ "id": "boss_warden",
+ "title": "장부의 감시관",
+ "loop": [
+  0.25,
+  80.25
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -1.9,
+ "raw_peak": 6.87,
+ "raw_lufs": -9.01,
+ "duration": 80.901,
+ "bytes": 1294881,
+ "seam_maxdiff": 0.03992,
+ "seam_step": 0.01475,
+ "median_step": 0.0095,
+ "render_s": 42.7
+}

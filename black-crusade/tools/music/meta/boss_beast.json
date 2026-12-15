@@ -1,0 +1,19 @@
+{
+ "id": "boss_beast",
+ "title": "회색문의 거수",
+ "loop": [
+  0.25,
+  82.535714
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -2.4,
+ "raw_peak": 9.57,
+ "raw_lufs": -4.84,
+ "duration": 83.174,
+ "bytes": 1331244,
+ "seam_maxdiff": 0.09789,
+ "seam_step": 0.02568,
+ "median_step": 0.00586,
+ "render_s": 43.7
+}

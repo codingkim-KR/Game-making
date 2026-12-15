@@ -1,0 +1,19 @@
+{
+ "id": "return_triumph",
+ "title": "귀환",
+ "loop": [
+  0.25,
+  83.008617
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -2.1,
+ "raw_peak": 8.45,
+ "raw_lufs": -5.97,
+ "duration": 83.644,
+ "bytes": 1338767,
+ "seam_maxdiff": 0.03436,
+ "seam_step": 0.02656,
+ "median_step": 0.01172,
+ "render_s": 75.4
+}

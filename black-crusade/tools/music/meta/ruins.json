@@ -1,0 +1,19 @@
+{
+ "id": "ruins",
+ "title": "잔세의 폐허",
+ "loop": [
+  0.25,
+  91.678571
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -2.2,
+ "raw_peak": 3.13,
+ "raw_lufs": -12.98,
+ "duration": 92.317,
+ "bytes": 1477529,
+ "seam_maxdiff": 0.00895,
+ "seam_step": 0.01361,
+ "median_step": 0.00566,
+ "render_s": 31.8
+}

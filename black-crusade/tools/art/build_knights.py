@@ -1,39 +1,105 @@
 # Render the knight animation sets into atlases + js/data/anim_knights.js (frame timing shared
-# with the simulation).  usage: python3 build_knights.py [erne] [long,great,rapier]
+# with the simulation).  usage: python3 build_knights.py [erne,sein] [long,great,rapier]
+#
+# Per attack anim (anims with a 'hit' range) the export also carries, in body px relative to the
+# feet, facing right (y up = negative):
+#   tips: per frame [tipX, tipY, baseX, baseY] of the blade (slash trails)
+#   box:  [x, y, w, h] union of the blade over the active frames, including the second half of the
+#         swing into the first active frame (the trail drawn between key frames)
+# 'charge', 'parry' and 'riposte' carry tips too (glints).  Anim options read here: 'hide' (shape
+# groups not drawn, e.g. the sword in 'receive'), 'lit' (far-side bones drawn undimmed while they
+# are brought in front of the body, e.g. the fist on the chest).
 import json, os, sys, time
 from humanoid import build_knight
-from knight_anims import anims, simulate
+from knight_anims import anims, simulate, blade_seg, BLADE
 import atlas
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 BOX = (-48, -80, 108, 86)          # source canvas in body space; anchor = feet
 ANCHOR = (48, 80)
+BOXES = {'long': BOX, 'rapier': BOX, 'great': (-52, -88, 118, 98)}   # the great sword needs more room
+HALF_W = {'long': 1.3, 'great': 2.1, 'rapier': 0.8}                   # blade half width (weapon_shapes)
+TIP_ANIMS = ('charge', 'parry', 'riposte')
+
+
+def _r(v):
+    return round(float(v), 1)
+
+
+def blade_tips(a, w):
+    out = []
+    for dur, pose in a['frames']:
+        (tx, ty), (bx, by) = blade_seg(pose, w)
+        out.append([_r(tx), _r(ty), _r(bx), _r(by)])
+    return out
+
+
+def blade_box(tips, hit, w):
+    """union bbox of the blade (as a thick segment) over the active frames + half the swing into them"""
+    import math
+    i0, i1 = hit
+    segs = []
+    def lerp(a, b, t):
+        return [a[k] + (b[k] - a[k]) * t for k in range(4)]
+    if i0 > 0:
+        for t in (0.5, 0.75, 1.0):
+            segs.append(lerp(tips[i0 - 1], tips[i0], t))
+    for i in range(i0, i1):
+        segs.append(tips[i])
+        if i + 1 < i1:
+            for t in (0.25, 0.5, 0.75):
+                segs.append(lerp(tips[i], tips[i + 1], t))
+    hw = HALF_W[w]
+    xs, ys = [], []
+    for tx, ty, bx, by in segs:
+        L = math.hypot(tx - bx, ty - by) or 1.0
+        nx, ny = -(ty - by) / L * hw, (tx - bx) / L * hw
+        for px, py in ((tx, ty), (bx, by)):
+            xs += [px + nx, px - nx]; ys += [py + ny, py - ny]
+    x0, y0 = math.floor(min(xs)), math.floor(min(ys))
+    x1, y1 = math.ceil(max(xs)), math.ceil(max(ys))
+    return [int(x0), int(y0), int(x1 - x0), int(y1 - y0)]
 
 
 def build(kind, weapons):
     data = {}
     for w in weapons:
         t = time.time()
+        box = BOXES.get(w, BOX)
+        anchor = [-box[0], -box[1]]
         ch = build_knight(kind, w)
         A = anims(w)
         frames = []
         info = {}
         for name, a in A.items():
-            simulate(ch.skel, a)
+            simulate(ch.skel, a, soft=True)
+            hide = tuple(a.get('hide', ()))
+            lit = set(a.get('lit', ()))
             fl = []
             for i, (dur, pose) in enumerate(a['frames']):
-                im = ch.render(pose, BOX)
+                front = pose.get('z', {})
+                saved = [(s, s.dim) for s in ch.shapes if s.bone in lit and front.get(s.bone, 0) > 0]
+                for s, _ in saved:
+                    s.dim = 0.0
+                im = ch.render(pose, box, hide=hide)
+                for s, d in saved:
+                    s.dim = d
                 fn = f'{name}/{i}'
                 frames.append((fn, im))
                 fl.append([fn, dur])
             ent = {'loop': bool(a.get('loop')), 'frames': fl}
             if 'hit' in a:
-                ent['hit'] = a['hit']
+                ent['hit'] = list(a['hit'])
+            if 'weapon' not in hide and ('hit' in a or name in TIP_ANIMS):
+                tips = blade_tips(a, w)
+                ent['tips'] = tips
+                if 'hit' in a:
+                    ent['box'] = blade_box(tips, a['hit'], w)
             info[name] = ent
         key = f'{kind}_{w}'
         size = atlas.save(os.path.join(ROOT, 'assets', 'sprites', key + '.png'), frames)
-        data[key] = {'anchor': ANCHOR, 'size': [BOX[2], BOX[3]], 'anims': info}
+        data[key] = {'anchor': anchor, 'size': [box[2], box[3]], 'anims': info}
         print(key, len(frames), 'frames', size, '%.1fs' % (time.time() - t))
     return data
 

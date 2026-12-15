@@ -1,0 +1,19 @@
+{
+ "id": "market_city",
+ "title": "구해진 아이의 도시",
+ "loop": [
+  0.25,
+  83.728254
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -1.9,
+ "raw_peak": 3.11,
+ "raw_lufs": -9.98,
+ "duration": 84.376,
+ "bytes": 1350470,
+ "seam_maxdiff": 0.09198,
+ "seam_step": 0.02962,
+ "median_step": 0.01031,
+ "render_s": 36.6
+}

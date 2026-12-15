@@ -1,0 +1,19 @@
+{
+ "id": "chase",
+ "title": "귀환길의 추격",
+ "loop": [
+  0.25,
+  77.05
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -2.2,
+ "raw_peak": 6.46,
+ "raw_lufs": -7.01,
+ "duration": 77.688,
+ "bytes": 1243472,
+ "seam_maxdiff": 0.10217,
+ "seam_step": 0.02023,
+ "median_step": 0.00572,
+ "render_s": 33.3
+}

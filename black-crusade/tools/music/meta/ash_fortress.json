@@ -1,0 +1,19 @@
+{
+ "id": "ash_fortress",
+ "title": "잿빛 성채",
+ "loop": [
+  0.25,
+  91.678571
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -2.1,
+ "raw_peak": 7.33,
+ "raw_lufs": -7.76,
+ "duration": 92.317,
+ "bytes": 1477529,
+ "seam_maxdiff": 0.05235,
+ "seam_step": 0.02779,
+ "median_step": 0.00808,
+ "render_s": 46.2
+}

@@ -1,0 +1,19 @@
+{
+ "id": "grief",
+ "title": "애도",
+ "loop": [
+  0.25,
+  103.107143
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -4.0,
+ "raw_peak": 4.34,
+ "raw_lufs": -8.55,
+ "duration": 103.758,
+ "bytes": 1660595,
+ "seam_maxdiff": 0.03196,
+ "seam_step": 0.05693,
+ "median_step": 0.00658,
+ "render_s": 39.7
+}

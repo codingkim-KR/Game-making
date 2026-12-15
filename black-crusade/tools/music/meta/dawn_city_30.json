@@ -1,0 +1,19 @@
+{
+ "id": "dawn_city_30",
+ "title": "새벽도, 삼십 년 뒤",
+ "loop": [
+  0.25,
+  81.25
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -3.5,
+ "raw_peak": 1.01,
+ "raw_lufs": -11.36,
+ "duration": 81.894,
+ "bytes": 1310764,
+ "seam_maxdiff": 0.04648,
+ "seam_step": 0.02714,
+ "median_step": 0.0088,
+ "render_s": 28.6
+}

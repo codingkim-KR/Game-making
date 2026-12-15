@@ -4,24 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>검은 성전</title>
+<meta name="claude:search" content="검은 성전 (Black Crusade) is a 2D side-scrolling dark fantasy action game in pixel art with Korean text. You play a young knight from a sunlit palace prologue to the siege of the Grey Gate, fighting soldiers, a siege beast and a commander with parries, rolls and three sword forms. A soulslike action platformer with an original orchestral soundtrack; keyboard or gamepad.">
 <style>
   html, body { margin: 0; height: 100%; background: #07060a; overflow: hidden; touch-action: none; }
   #game { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
   canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+  #boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #b8ae96; font: 14px/1.4 sans-serif; letter-spacing: 0.08em; }
 </style>
 </head>
 <body>
+<div id="boot">검은 성전 · 불러오는 중</div>
 <div id="game"></div>
 <script src="lib/phaser.min.js"></script>
 <script>
-// scripts are listed once in js/manifest.json (sim + view) and loaded in order
+// scripts are listed once in js/manifest.json (sim + view) and loaded in order.
+// A missing or broken file is skipped with a warning so the rest of the game still starts.
 (function () {
   var x = new XMLHttpRequest(); x.open('GET', 'js/manifest.json', false); x.send();
   var m = JSON.parse(x.responseText);
   var list = m.sim.concat(m.view);
   (function next(i) {
-    if (i >= list.length) { BC.start(); return; }
-    var s = document.createElement('script'); s.src = list[i]; s.onload = function () { next(i + 1); };
+    if (i >= list.length) { var b = document.getElementById('boot'); if (b) b.remove(); BC.start(); return; }
+    var s = document.createElement('script'); s.src = list[i];
+    s.onload = function () { next(i + 1); };
+    s.onerror = function () { console.warn('[loader] skipped missing script', list[i]); next(i + 1); };
     document.body.appendChild(s);
   })(0);
 })();

@@ -1,9 +1,9 @@
-/* test room for engine work */
+/* test room for engine work (rest altar, pickups, props, an NPC with a cutscene, a sparring enemy) */
 'use strict';
 (function (root) {
   const BC = root.BC;
   BC.ROOMS.test = {
-    region: 'K-GAT', music: null, name: '시험장',
+    region: 'K-GAT', music: 'grey_gate', amb: 'wind', area: '시험장 · 회색문', name: '시험장', floor: 'stone',
     map: [
       '############################################################',
       '#..........................................................#',
@@ -18,15 +18,90 @@
       '#..........................................................#',
       '#..................####...........................#........#',
       '#..................#..#...........................#........#',
-      '#.........====.....#..#.......................a...#........#',
-      '#..................#..#..............#######......#.......b1',
-      '#......P...........#..#..............#.....#......#........#',
+      '#.........====.....#..#.......................c...#........#',
+      '#..................#..#..............#######......#.......d1',
+      '#...a..P.....n.....#..#....e.........#.....#..b...#........#',
       '#..................#..#....^^^^......#.....#......#........#',
       '####################..##########################...#########',
       '####################..##########################...#########',
       '####################..##########################...#########',
     ],
-    legend: {},
+    legend: {
+      a: { t: 'rest', id: 'test_rest' },
+      b: { t: 'pickup', item: 'coin', amount: 25, id: 'c1' },
+      c: { t: 'pickup', item: 'shard', id: 's1' },
+      n: { t: 'npc', tag: 'guard', name: '경비병', talk: 'test_talk', face: -1 },
+      e: { t: 'enemy', k: 'test_brute', tag: 'brute' },
+      d: { t: 'pickup', item: 'life', id: 'l1' },
+    },
+    props: [
+      { k: 'banner_ochre', x: 10, y: 14 }, { k: 'barrel', x: 15, y: 16 }, { k: 'crates', x: 16, y: 16 },
+      { k: 'portcullis', x: 30, y: 16 }, { k: 'pennant', x: 40, y: 13 },
+      { k: 'fence', x: 25, y: 16, layer: 'front', sf: 1.25 },
+    ],
     doors: {},
+  };
+  BC.ENEMIES.test_brute = BC.ENEMIES.test_brute || {
+    name: '시험용 탈주병', w: 14, h: 42, hp: 80, atk: 14, post: 60, speed: 1.2, keep: 26, sight: 150, exp: 60, coin: 10, mat: 'armor',
+    attacks: [{ id: 'slash', range: [0, 44], box: [4, -40, 34, 36], grade: 'normal', lunge: [[22, 2.4]] }, { id: 'smash', range: [10, 60], box: [4, -46, 44, 46], grade: 'heavy', dmg: 1.5, w: 0.6, lunge: [[24, 3]] }],
+  };
+  BC.STORY.test_talk = [
+    { letterbox: true, hud: false, cam: 'guard', k: 0.08 },
+    { who: '경비병', say: '회색문까지는 아직 멀었소. 칼은 손에 익었소?' },
+    { walk: 'player', dx: 30, speed: 1.1 },
+    { face: 'guard', dir: 'player' },
+    { anim: 'player', name: 'kneel' , wait: 600 },
+    { who: '경비병', say: '조심하시오. 성문 아래엔 짐승이 있소.' },
+    { walk: 'guard', dx: -40, speed: 0.9, nowait: true },
+    { wait: 900 },
+    { cam: null, letterbox: false, hud: true },
+  ];
+
+  // mechanisms test room (js/sim/mechanisms.js): lever → shutter, valve → steam vent, a looping lift over
+  // spikes, an up-draft to a plank loft, a ride lift (basket) up to a ledge with a great bell (rings → the
+  // second shutter, stuns the deserter and the shield) and a doorway back to the test room
+  BC.ROOMS.test_mech = {
+    region: 'K-FOR', music: 'grey_gate', area: '시험장 · 장치', name: '장치 시험장', floor: 'metal', far: false, mid: false,
+    backWall: { tint: 0x5a4a48 },
+    map: [
+      '################################################################',
+      '#.........#..................................................#.#',
+      '#.........#..................................................#.#',
+      '#.........#..................................................#.#',
+      '#.........#..................................................#.#',
+      '#.........#............................o.....................#.#',
+      '#.........#........................=======........e.b........#.#',
+      '#.........#.....................................########.....#.#',
+      '#.........#.....................................########.....#.#',
+      '#.........#.....................................########.....#.#',
+      '#.........#.....................................########.....#.#',
+      '#......................M........................########.......#',
+      '#....................==..........==.............########........',
+      '#...............................................########........',
+      '#..P..v...G..V...S...d..^^^^^^^^^.....w.......L.########..s..H.1',
+      '################################################################',
+      '################################################################',
+      '################################################################',
+    ],
+    legend: {
+      v: { t: 'lever', flag: 'tm_gate' },
+      G: { t: 'shutter', h: 4, open: 'tm_gate' },
+      V: { t: 'valve', flag: 'tm_steam_off' },
+      S: { t: 'steam', w: 2, h: 5, flag: 'tm_steam_off', hurtsEnemies: true },
+      d: { t: 'portal', to: 'test', door: '1', verb: '나가기' },
+      M: { t: 'lift', w: 2, path: [[9, 0]], speed: 0.8, wait: 40, chain: false },
+      w: { t: 'wind', w: 2, h: 11, dir: 'up' },
+      o: { t: 'pickup', item: 'coin', amount: 5, id: 'tm_coin' },
+      L: { t: 'lift', w: 3, path: [[0, -7]], mode: 'ride', kind: 'basket', ret: 200 },
+      e: { t: 'enemy', k: 'deserter' },
+      b: { t: 'bell', flag: 'tm_bell', big: true, stun: 160 },
+      s: { t: 'enemy', k: 'shield' },
+      H: { t: 'shutter', h: 4, open: 'tm_bell' },
+    },
+    doors: { 1: ['test', '1'] },
+    props: [
+      { k: 'giant_bellows', x: 30, y: 4 }, { k: 'valve_wheels', x: 14, y: 10 }, { k: 'pipe_elbow', x: 18, y: 9 },
+      { k: 'lantern', x: 5, y: 9 }, { k: 'lantern', x: 44, y: 9 }, { k: 'tool_crate', x: 58, y: 14 },
+    ],
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,19 @@
+{
+ "id": "credits",
+ "title": "크레디트",
+ "loop": [
+  0.25,
+  144.25
+ ],
+ "gain": 1.0,
+ "lufs": -16.0,
+ "true_peak": -2.7,
+ "raw_peak": 1.8,
+ "raw_lufs": -12.63,
+ "duration": 144.901,
+ "bytes": 2318881,
+ "seam_maxdiff": 0.01405,
+ "seam_step": 0.00237,
+ "median_step": 0.00698,
+ "render_s": 91.2
+}

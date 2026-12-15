@@ -1,6 +1,6 @@
 /* Bakes one room's terrain into a canvas texture from the region's material crops:
    face texture on solid tiles, a stone cap on walkable tops, beams for one-way platforms,
-   1px outlines, and an ordered-dither darkness gradient into deep solid areas. */
+   1px outlines, and depth bands (distance from open space, posterised, dithered edges) in thick solids. */
 'use strict';
 (function (root) {
   const BC = root.BC;
@@ -28,49 +28,53 @@
       const v = room.t[y * w + x];
       if (v === S.SOLID || v === S.CRUMB) g.fillRect(x * T, y * T, T, T);
     }
-    // 2. darkness by distance from open space (tile BFS), dithered
-    const dist = new Int16Array(w * h).fill(99);
-    const q = [];
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!solid(x, y)) { dist[y * w + x] = 0; q.push(x, y); }
-    for (let i = 0; i < q.length; i += 2) {
-      const x = q[i], y = q[i + 1], d = dist[y * w + x];
-      for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = x + ax, ny = y + ay;
-        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-        if (dist[ny * w + nx] > d + 1) { dist[ny * w + nx] = d + 1; q.push(nx, ny); }
-      }
-    }
-    const sm = document.createElement('canvas'); sm.width = w; sm.height = h;
-    const sg = sm.getContext('2d');
-    const sd = sg.createImageData(w, h);
-    for (let i = 0; i < w * h; i++) {
-      const d = dist[i];
-      const a = d <= 0 ? 0 : d === 1 ? 0.0 : d === 2 ? 0.45 : d === 3 ? 0.78 : 0.94;
-      sd.data[i * 4] = deep[0]; sd.data[i * 4 + 1] = deep[1]; sd.data[i * 4 + 2] = deep[2]; sd.data[i * 4 + 3] = Math.round(a * 255);
-    }
-    sg.putImageData(sd, 0, 0);
-    const big = document.createElement('canvas'); big.width = W; big.height = H;
-    const bg = big.getContext('2d'); bg.imageSmoothingEnabled = true;
-    bg.drawImage(sm, 0, 0, w, h, T * 0.5 - T / 2, T * 0.5 - T / 2, W + 0, H + 0);
-    const bd = bg.getImageData(0, 0, W, H), D = bd.data;
+    // 2. depth: pixel distance from open space inside solids (two-pass chamfer transform), posterised into
+    //    bands that follow the shape (clean contours instead of soft blobs); 4 px Bayer-dithered transitions
+    const mask = new Uint8Array(W * H);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (solid(x, y)) for (let yy = y * T; yy < y * T + T; yy++) mask.fill(1, yy * W + x * T, yy * W + x * T + T);
+    const dt = new Float32Array(W * H);
+    for (let i = 0; i < W * H; i++) dt[i] = mask[i] ? 1e4 : 0;
+    const R2 = 1.414;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const i = (y * W + x) * 4;
-      const a = D[i + 3] / 255;
-      const th = (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
-      // 4 levels: 0, .5, .8, 1 of the deep colour
-      const lv = a * 3;
-      const base = Math.floor(lv), fr = lv - base;
-      const L = Math.min(3, base + (fr > th ? 1 : 0));
-      D[i + 3] = [0, 120, 205, 245][L];
+      const i = y * W + x; if (!mask[i]) continue;
+      let d = dt[i];
+      if (x > 0 && dt[i - 1] + 1 < d) d = dt[i - 1] + 1;
+      if (y > 0) {
+        if (dt[i - W] + 1 < d) d = dt[i - W] + 1;
+        if (x > 0 && dt[i - W - 1] + R2 < d) d = dt[i - W - 1] + R2;
+        if (x < W - 1 && dt[i - W + 1] + R2 < d) d = dt[i - W + 1] + R2;
+      }
+      dt[i] = d;
     }
-    bg.putImageData(bd, 0, 0);
-    // keep darkness inside solids only
-    g.save();
-    g.beginPath();
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (solid(x, y)) g.rect(x * T, y * T, T, T);
-    g.clip();
-    g.drawImage(big, 0, 0);
-    g.restore();
+    for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) {
+      const i = y * W + x; if (!mask[i]) continue;
+      let d = dt[i];
+      if (x < W - 1 && dt[i + 1] + 1 < d) d = dt[i + 1] + 1;
+      if (y < H - 1) {
+        if (dt[i + W] + 1 < d) d = dt[i + W] + 1;
+        if (x < W - 1 && dt[i + W + 1] + R2 < d) d = dt[i + W + 1] + R2;
+        if (x > 0 && dt[i + W - 1] + R2 < d) d = dt[i + W - 1] + R2;
+      }
+      dt[i] = d;
+    }
+    const BANDS = meta.depthBands || [17, 30, 46], DARK = [0, 0.4, 0.66, 0.86], TW = 4;
+    const im = g.getImageData(0, 0, W, H), P = im.data;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x; if (!mask[i]) continue;
+      const d = dt[i];
+      if (d < BANDS[0]) continue;
+      const th = (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
+      let L = 0;
+      for (let k = 0; k < BANDS.length; k++) {
+        const b0 = BANDS[k];
+        if (d >= b0 + TW) L = k + 1;
+        else { if (d >= b0 && (d - b0) / TW > th) L = k + 1; break; }
+      }
+      if (!L) continue;
+      const a = DARK[L], j = i * 4;
+      P[j] = P[j] * (1 - a) + deep[0] * a; P[j + 1] = P[j + 1] * (1 - a) + deep[1] * a; P[j + 2] = P[j + 2] * (1 - a) + deep[2] * a;
+    }
+    g.putImageData(im, 0, 0);
     // 3. outlines (1px, on the solid side) + side shading
     const ol = 'rgb(' + deep.map(c => Math.max(0, c - 10)).join(',') + ')';
     g.fillStyle = ol;
