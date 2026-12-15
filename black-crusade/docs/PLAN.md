@@ -64,6 +64,31 @@ Update the **Status** list at the end whenever a step lands.
 | 12 | 삼관회 + king | H-CORE / boss_king | H-CORE-B01/B02; warns about Azel |
 | choice | keep → montage (Sein 52 murdered, reversal, Azel's silhouette) / destroy → H-ASH evacuation → Azel boss + core → broken-city morning | H-ASH / ending_keep, boss_azel, ending_destroy | 아젤 H-ASH-B01 |
 
+## Cycle 2 — build plan (compressed; room prefix `s<N>_`, story files `story_s<N>.js`)
+Hero `sein` (sheets sein_long / great / rapier exist), `state.cycle = 2`, new game from the title (BC.startCycle2 in
+js/view/title.js). Sein starts at level 1 (skills from s2's ceremony, same three lineages). Canon: docs/STORY.md 2회차.
+Reuse cycle-1 enemies wherever the place returns (tinted or as remnants); new art only where listed.
+
+| ch | rooms | regions / music | enemies | boss (MJ id) |
+|---|---|---|---|---|
+| s0 서막 | s0_outpost (passage collapse, wounded soldiers), s0_court (Erne statue + record "서거"), s0_ring (Rowen 59), s0_hall (king) | K-CIT, K-PAL / dawn_city_30, training | training | spar with old Rowen (RowenSpar, rowen_old) |
+| s1 회색문 30년 뒤 | s1_road, s1_toll, s1_memorial, s1_wall | K-GAT / grey_gate | ch1 beasts + toll guards (ch1 soldier sheets) | 탄약 장전 감독관 K-GAT-B03 (new commander) |
+| s2 성검 수여 | s2_court (same praise lines, BC.C2.PRAISE), s2_forge (Mare is at the boundary now: a stranger smith) | K-PAL / ceremony | — | — |
+| s3 첫 경계 | s3_cloister, s3_bell, s3_verge | K-MON, B-VER / monastery, boss_demon_erne | c4 mobs | 마왕 에른 조우 B-VER-B01 (2nd form; flees/ends at a bell or time) |
+| s4 네브의 도시 | s4_gate, s4_market, s4_ledger, s4_shelter | B-MKT / market_city | c5 mobs as Neb's gang | 성인 네브 B-MKT-B02 (hostage device) |
+| s5 기록과 폐수도원 | s5_convoy, s5_records, s5_monastery (Mare 64, Lien 42, Bern 61, Doa), s5_bell | B-TOM, R-MON / archive, ruins | R-MON new (5) | 무음 종지기 R-MON-B01 |
+| s6 무너진 대장간과 회색문 선 | s6_forge, s6_lines, s6_gate | R-FOR, R-GAT / ruins | c3 + ch1 remnants | 문턱 수비대장 R-GAT-B01 |
+| s7 에른의 영역 | s7_city, s7_palace_out, s7_palace, s7_throne | R-CIT, R-PAL / boss_demon_erne | c8 court mobs as remnants | 마왕 에른 R-PAL-B01 (4 phases); Azel "이번에는 무엇을 가지고 돌아갈 셈이지?" |
+| s8 정화 거부와 수로 | s8_square, s8_canal (chase), s8_infirmary (Iris 51) | H-CIT, H-CAN / chase | H-CIT new (5) | — |
+| s9 근위대장 | s9_gate, s9_hall, s9_vault (seal box) | H-PAL / boss_rowen | H-CIT kinds as palace guards | 근위대장 로웬 H-PAL-B01 |
+| s10 계승원과 왕 | s10_archive, s10_core, s10_throne, choice | H-ARK, H-CORE / archive, boss_king | H-ARK/H-CORE new (5) | 삼관회 H-CORE-B01 → 엘리안의 얼굴을 한 왕 H-CORE-B02 |
+| keep | cinema 'ending_keep' | — / ending_keep | | |
+| destroy | s11_evac (H-ASH), s11_core → cinema 'ending_destroy' | H-ASH / evacuation, boss_azel, ending_destroy | H-ASH remnants | 초대 용사 아젤 H-ASH-B01 + first cloned grail core |
+
+Build order: cycle-2 framework + s0 + s2 → demon Erne (both fights) → s1 + commander → s3 → Neb + s4 → R-MON mobs +
+bell-ringer + s5 → captain + s6 → s7 → H-CIT mobs + s8 → Rowen boss + s9 → H-ARK/H-CORE mobs + 삼관회/king + s10 →
+endings (keep cinema; evacuation + Azel + destroy cinema) → full flow, balance, publish.
+
 ## Art lists
 - Mobs: one builder per region file (`tools/art/mobs_<region>.py` + `build_mobs_<region>.py`, each writes
   its own `js/data/anim_mobs_<region>.js`, added to the manifest). Follow docs/ART_BRIEF.md.
@@ -86,7 +111,8 @@ Update the **Status** list at the end whenever a step lands.
   card → title); flow.js ROUTE runs through it
 - [x] mechanisms (`js/sim/mechanisms.js`, spec in its header): lift, lever/valve, shutter gate, steam vent,
   bell, wind vent, portal; test room `test_mech`
-- [ ] ch3 홍로성 (c3_pass … c3_freed, Hagen)
+- [x] ch3 홍로성 (c3_pass … c3_freed, Hagen), ch4 수도원과 첫 경계 (c4_cliff … c4_verge2, Karden survival, Azel)
+- [x] cycle 1 playable end to end (flow from the title through ch9, the ending cinema and the credits: 683 s at --turbo 4, 8 assists, level 23)
 - [x] ch8 enemies (E-PAL-N01..N06: 촛농 시종, 문장 판금검사, 휘장 창수, 성핵 조율자 [wards allies], 거울면 여종 [echo], 수여 바늘새): `js/data/enemies_c8.js`, `js/sim/mobs_c8.js`, art `tools/art/mobs_c8.py`, test rooms `arena_c8_road` / `arena_c8_gallery`; L18 avg bot: 1v1 12-37% HP lost, combos 60-70%
 - [x] ch5 경면회랑의 밀매길 (`js/data/rooms/c5.js`, `js/data/story_c5.js`, route `tools/test/routes/c5.js`): c5_threshold, market, hoist (2 baskets), cages (lever + shutters), ledger (Warden boss), camp (Mare); S.c5_end -> '6장 준비 중' card -> title until c6_field exists. flow --chapter 5 --turbo 4: ~80 s wall, 1 assist (cages), L13->15; ch4 -> c5_threshold hand-off verified
 - [x] ch7 잿빛 성채 (`js/data/rooms/c7.js`, `js/data/story_c7.js`, route `tools/test/routes/c7.js`): terrace, lift (cage lift + winch + basket), barracks, rampart, hall (Garrick, knot/crest recognition), exit; S.c7_end -> c8_roof (or '8장 준비 중' card -> title). flow --chapter 7 --turbo 4: ~70 s wall, 1 assist (c7_lift), L17->19
