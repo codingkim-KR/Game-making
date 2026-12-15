@@ -457,7 +457,7 @@
       this.setState('chase');
       this.checkPhase();
     }
-    walkTo(tx, lim) {
+    stepTo(tx, lim) {
       const b = this.b, d = tx - b.x;
       if (Math.abs(d) <= 2 || this.st >= lim) { b.vx = 0; return true; }
       this.face = sign(d);
@@ -467,7 +467,7 @@
     }
     s_tocentre() {   // phase 2 cue: back on the centre floor, then the command
       const g = this.geo(), b = this.b;
-      if (!this.walkTo(clamp(b.x, g.cL + b.w / 2 + 12, g.cR - b.w / 2 - 12), 240)) return;
+      if (!this.stepTo(clamp(b.x, g.cL + b.w / 2 + 12, g.cR - b.w / 2 - 12), 240)) return;
       this.face = sign(this.dx()) || this.face;
       this.setState('command', 'command');
       this.say(this.def.commandLine || '…성채여, 일어서라.', 2400);
@@ -480,7 +480,7 @@
     }
     s_toshield() {   // phase 3 cue: to the edge of the nearer debris, facing it
       const g = this.geo(), b = this.b, side = this.pinSide || -1;
-      if (!this.walkTo(side < 0 ? g.cL + b.w / 2 + 4 : g.cR - b.w / 2 - 4, 300)) return;
+      if (!this.stepTo(side < 0 ? g.cL + b.w / 2 + 4 : g.cR - b.w / 2 - 4, 300)) return;
       this.face = side;
       this.sheet = this.def.sheet3 || this.sheet;
       this.shieldBroken = true;                       // no shield from here on (guard-break skills just hit)

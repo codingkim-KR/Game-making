@@ -6,7 +6,7 @@
 //   node tools/test/flow.js [--turbo 4] [--until room] [--shots dir] [--chapter N] [--from room] [--level N]
 //   needs the dev server on http://127.0.0.1:8765
 // --chapter N starts at chapter N with the state a finished chapter N-1 leaves (START below, or the
-// `start` export of tools/test/routes/cN.js: { room, entry, level, forms, skills, lineage, flags: [...] }).
+// `start` export of tools/test/routes/cN.js: { room, entry, level, forms, skills, lineage, items: {}, flags: [...] }).
 // The run ends when the game is back at the title (a chapter end), at --until room, or after 25 min.
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -141,9 +141,11 @@ const AUTOPILOT = function (ROUTE, MENU) {
     else A.stuck++;
     if (A.stuck > 90 * (BC.turbo || 1)) {
       const k = Math.min(A.node + 1, A.path.length - 1), c = A.path[k];
+      if (typeof log === 'function') log('assist from ' + Math.round(p.b.x / T) + ',' + Math.round(p.b.y / T) + ' ' + p.state + (p.b.ground ? ' ground' : ' air'));
       p.b.x = c[0] * T + T / 2; p.b.y = c[1] * T; p.b.vx = 0; p.b.vy = 0;
       A.node = k; A.stuck = 0; A.bestProg = null;
       A.assists[room.id] = (A.assists[room.id] || 0) + 1;
+      if (typeof log === 'function') log('assist at ' + Math.round(c[0]) + ',' + Math.round(c[1]));
     }
     const last = A.path[A.path.length - 1];
     return A.node >= A.path.length - 1 && Math.abs(last[0] * T + T / 2 - p.b.x) < 12 && Math.abs(last[1] * T - p.b.y) < 24;
@@ -315,6 +317,7 @@ const AUTOPILOT = function (ROUTE, MENU) {
       if (st0.coin != null) pr.coin = st0.coin;
       if (st0.upgrade != null) pr.upgrade = st0.upgrade;
       if (st0.chapter != null) s.chapter = st0.chapter;
+      if (st0.items) pr.items = Object.assign(pr.items || {}, st0.items);   // key items, e.g. { raul_knot: 1 }
       return s;
     };
     try { BC.test.newGame(st0.room); } finally { BC.newState = mk; }
@@ -328,7 +331,7 @@ const AUTOPILOT = function (ROUTE, MENU) {
     const st = await page.evaluate(() => { const A = window.__auto; return A ? { log: A.log, done: A.done, err: A.err, room: A.room, assists: A.assists, title: window.__BC.test.scene().indexOf('Title') >= 0, chapter: window.__BC.state.chapter } : null; });
     if (!st) continue;
     if (st.title && Date.now() - t0 > 15000) { for (const l of st.log.slice(lastLog)) console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + 's ' + l); console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + 's back at the title (chapter ' + st.chapter + ' end)'); break; }
-    for (const l of st.log.slice(lastLog)) console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + 's ' + l);
+    for (const l of st.log.slice(lastLog)) { console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + 's ' + l); if (shots && /assist from/.test(l)) await page.screenshot({ path: `${shots}/assist_${st.room}_${lastLog}.png` }); }
     lastLog = st.log.length;
     if (st.room !== lastRoom) { lastRoom = st.room; roomT = Date.now(); if (shots) await page.screenshot({ path: `${shots}/${st.room}.png` }); }
     if (st.err) { console.log('AUTOPILOT ERROR', st.err); break; }
