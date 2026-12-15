@@ -7,7 +7,7 @@
 //   needs the dev server on http://127.0.0.1:8765
 // --chapter N starts at chapter N with the state a finished chapter N-1 leaves (START below, or the
 // `start` export of tools/test/routes/cN.js: { room, entry, level, forms, skills, lineage, items: {}, flags: [...] }).
-// The run ends when the game is back at the title (a chapter end), at --until room, or after 25 min.
+// The run ends when the game is back at the title (a chapter end), at --until room, or after 25 min (--minutes N).
 const { chromium } = require('playwright');
 const fs = require('fs');
 const args = process.argv.slice(2);
@@ -332,7 +332,7 @@ const AUTOPILOT = function (ROUTE, MENU) {
   await page.evaluate(`(${AUTOPILOT.toString()})(${JSON.stringify(ROUTE)}, ${JSON.stringify(MENU)})`);
   const t0 = Date.now();
   let lastLog = 0, lastRoom = null, roomT = Date.now();
-  while (Date.now() - t0 < 25 * 60 * 1000) {
+  while (Date.now() - t0 < (+(opt('minutes') || 25)) * 60 * 1000) {
     await page.waitForTimeout(1000);
     const st = await page.evaluate(() => { const A = window.__auto; return A ? { log: A.log, done: A.done, err: A.err, room: A.room, assists: A.assists, title: window.__BC.test.scene().indexOf('Title') >= 0, chapter: window.__BC.state.chapter } : null; });
     if (!st) continue;

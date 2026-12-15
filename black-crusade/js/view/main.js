@@ -61,8 +61,10 @@
       this.load.bitmapFont('galmuri11', 'fonts/galmuri11.png', 'fonts/galmuri11.xml');
       this.load.bitmapFont('galmuri9', 'fonts/galmuri9.png', 'fonts/galmuri9.xml');
       this.load.bitmapFont('galmuri11b', 'fonts/galmuri11b.png', 'fonts/galmuri11b.xml');
-      for (const k of Object.keys(BC.ANIM_KNIGHTS || {})) this.load.atlas(k, 'assets/sprites/' + k + '.png', 'assets/sprites/' + k + '.json');
-      for (const k of Object.keys(BC.ANIM_MOBS || {})) this.load.atlas(k, 'assets/sprites/' + k + '.png', 'assets/sprites/' + k + '.json');
+      // a packed build (tools/stage.py) carries the atlas JSON inside the script bundle: BC.PACKED.sprites[key]
+      const SJ = k => (BC.PACKED && BC.PACKED.sprites && BC.PACKED.sprites[k]) || ('assets/sprites/' + k + '.json');
+      for (const k of Object.keys(BC.ANIM_KNIGHTS || {})) this.load.atlas(k, 'assets/sprites/' + k + '.png', SJ(k));
+      for (const k of Object.keys(BC.ANIM_MOBS || {})) this.load.atlas(k, 'assets/sprites/' + k + '.png', SJ(k));
       BC.loadRegion(this, BC.TITLE_REGION);
     }
     create() {
@@ -82,9 +84,10 @@
   BC.TITLE_REGION = 'K-PAL';
   BC.loadRegion = function (scene, rid) {
     const base = 'assets/regions/' + rid + '/';
-    if (!scene.cache.json.exists('reg_' + rid)) scene.load.json('reg_' + rid, base + 'region.json');
+    const P = BC.PACKED && BC.PACKED.regions && BC.PACKED.regions[rid];   // packed build: region.json + kit.json in the bundle
+    if (!scene.cache.json.exists('reg_' + rid)) { if (P) scene.cache.json.add('reg_' + rid, P.region); else scene.load.json('reg_' + rid, base + 'region.json'); }
     for (const k of ['far', 'mid', 'face', 'cap', 'plat']) if (!scene.textures.exists('reg_' + rid + '_' + k)) scene.load.image('reg_' + rid + '_' + k, base + k + '.png');
-    if (!scene.textures.exists('kit_' + rid)) scene.load.atlas('kit_' + rid, base + 'kit.png', base + 'kit.json');
+    if (!scene.textures.exists('kit_' + rid)) scene.load.atlas('kit_' + rid, base + 'kit.png', P ? P.kit : base + 'kit.json');
   };
   BC.regionReady = function (scene, rid) {
     return scene.cache.json.exists('reg_' + rid) && scene.textures.exists('reg_' + rid + '_face') && scene.textures.exists('reg_' + rid + '_far') && scene.textures.exists('kit_' + rid);
