@@ -193,7 +193,7 @@
     return [
       { who: N, say: W.name + ' — ' + W.desc },
       { do: w => C1.setForm(w, f) },
-      { who: N, say: '에른은 ' + W.name + '을 집어 들었다. ' + FEEL[f] },
+      { who: N, say: (BC.heroName ? BC.heroName(st) : '에른') + '은 ' + W.name + '을 집어 들었다. ' + FEEL[f] },
       first ? { do: w => C1.hint(w, 'form') } : null,
     ].filter(Boolean);
   };

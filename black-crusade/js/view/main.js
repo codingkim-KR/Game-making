@@ -76,6 +76,7 @@
       const room = q.get('room');
       if (room && BC.ROOMS[room]) {
         BC.state = BC.newState(); BC.state.room = room;
+        if (/^s\d+_/.test(room)) { BC.state.cycle = 2; BC.state.prog.hero = 'sein'; }   // cycle-2 rooms: ?room=s2_court
         this.scene.start('Game', { room });
       } else this.scene.start('Title');
     }

@@ -52,7 +52,7 @@ const MENU = { '마레의 대장간': '나가기', '로웬의 수련': '수련�
     const m = require(path.join(dir, f));
     for (const [room, steps] of Object.entries(m.route || {})) ROUTE[room] = (ROUTE[room] || []).concat(steps);
     Object.assign(MENU, m.menu || {});
-    const n = (f.match(/^c(\d+)/) || [])[1];
+    const n = (f.match(/^c(\d+)/) || f.match(/^(s\d+)/) || [])[1];   // c3.js -> '3'; cycle 2: s0.js -> 's0' (--chapter s0)
     if (n && m.start) START[n] = Object.assign({ flags: BASE_FLAGS }, m.start);
   }
 }
@@ -323,6 +323,8 @@ const AUTOPILOT = function (ROUTE, MENU) {
       if (st0.coin != null) pr.coin = st0.coin;
       if (st0.upgrade != null) pr.upgrade = st0.upgrade;
       if (st0.chapter != null) s.chapter = st0.chapter;
+      if (st0.cycle) s.cycle = st0.cycle;      // cycle 2 presets: { cycle: 2, hero: 'sein' }
+      if (st0.hero) pr.hero = st0.hero;
       if (st0.items) pr.items = Object.assign(pr.items || {}, st0.items);   // key items, e.g. { raul_knot: 1 }
       return s;
     };
