@@ -26,7 +26,7 @@ const START = {
 // what each room needs before its exit (in order). Step options: when: flag (only once it is set),
 // unless: flag (skipped once it is set). Steps: {act:'rack'} {talk: tag} {fight: tag, flag} {flag (walk on
 // until set; near: tag = stay by that ent instead)} {flag, wait: true (stand still until set)}
-// {portal: room (walk to that doorway, press W)} {go: door (leave through that door now)}.
+// {portal: room (walk to that doorway, press W)} {go: door (leave through that door now)} {to: [x, y] (a waypoint)}.
 // A talk step is done once the story it starts begins. Exits default to door 2.
 const ROUTE = {
   c1_yard: [{ act: 'rack', form: 'long' }],
@@ -216,6 +216,10 @@ const AUTOPILOT = function (ROUTE, MENU) {
         return;
       }
       if (st) {
+        if (st.to) {   // {to: [x, y]}: walk to that standing cell first (a waypoint where the rough path would drop through a solid floor)
+          if (walkTo(w, p, st.to[0], st.to[1])) { log('at ' + st.to); A.step++; A.path = null; }
+          return;
+        }
         if (st.strike) {   // {strike: tag, flag}: a bell (any struck mechanism): stand beside it, face it, swing until the flag is set
           if (w.game.flags[st.flag]) { log('rang ' + st.strike); A.step++; A.path = null; return; }
           const e = w.findTag(st.strike);
@@ -236,7 +240,7 @@ const AUTOPILOT = function (ROUTE, MENU) {
           const on = p.b.mover === L.m, N = L.pts.length - 1, lx = (L.m.x0 + L.m.x1) / 2;
           if (on && L.s === N && !L.moving) { log('rode ' + st.ride); A.step++; A.path = null; return; }
           if (on) { releaseAll(); A.stuck = 0; A.bestProg = null; return; }
-          if (L.s === 0 && p.b.ground && Math.abs(p.b.y - L.m.top) < 4 && Math.abs(lx - p.b.x) < 48) { hold('r', lx > p.b.x + 4); hold('l', lx < p.b.x - 4); return; }
+          if (L.s === 0 && p.b.ground && Math.abs(p.b.y - L.m.top) < 4 && Math.abs(lx - p.b.x) < Math.max(48, (L.m.x1 - L.m.x0) / 2 + 40)) { hold('r', lx > p.b.x + 4); hold('l', lx < p.b.x - 4); return; }
           if (L.s !== 0) { releaseAll(); return; }   // away or coming back: wait for it
           walkTo(w, p, Math.floor(lx / T), Math.round(L.m.top / T));
           return;
@@ -254,7 +258,7 @@ const AUTOPILOT = function (ROUTE, MENU) {
           if (w.game.flags[st.flag]) { log('won ' + st.fight); A.step++; A.path = null; return; }
           const b = w.findTag(st.fight);
           if (!b || b.state === 'dormant') {   // walk in until the arena trigger starts it
-            const d = door(w.room, 2); walkTo(w, p, d[0], d[1]); return;
+            const d = door(w.room, 2) || [w.room.w - 3, w.room.h - 5]; walkTo(w, p, d[0], d[1]); return;
           }
           const dx = b.b.x - p.b.x, reach = b.b.w / 2 + 22;
           hold('r', dx > reach * 0.8); hold('l', dx < -reach * 0.8);
@@ -294,6 +298,8 @@ const AUTOPILOT = function (ROUTE, MENU) {
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   await page.addInitScript(u => { window.__until = u; }, until);
+  // cinema shots and credits call window.__snap(name) (js/view/cinema.js): saved as <shots>/<name>.png
+  if (shots) await page.exposeFunction('__snap', name => page.screenshot({ path: `${shots}/${name}.png` }).catch(() => {}));
   await page.goto('http://127.0.0.1:8765/index.html?nosave');
   await page.waitForTimeout(2500);
   await page.mouse.click(480, 270);
@@ -330,7 +336,7 @@ const AUTOPILOT = function (ROUTE, MENU) {
     await page.waitForTimeout(1000);
     const st = await page.evaluate(() => { const A = window.__auto; return A ? { log: A.log, done: A.done, err: A.err, room: A.room, assists: A.assists, title: window.__BC.test.scene().indexOf('Title') >= 0, chapter: window.__BC.state.chapter } : null; });
     if (!st) continue;
-    if (st.title && Date.now() - t0 > 15000) { for (const l of st.log.slice(lastLog)) console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + 's ' + l); console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + 's back at the title (chapter ' + st.chapter + ' end)'); break; }
+    if (st.title && Date.now() - t0 > 15000) { for (const l of st.log.slice(lastLog)) console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + 's ' + l); console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + 's back at the title (chapter ' + st.chapter + ' end)'); if (shots) { await page.waitForTimeout(3000); await page.screenshot({ path: `${shots}/title_end.png` }); } break; }
     for (const l of st.log.slice(lastLog)) { console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + 's ' + l); if (shots && /assist from/.test(l)) await page.screenshot({ path: `${shots}/assist_${st.room}_${lastLog}.png` }); }
     lastLog = st.log.length;
     if (st.room !== lastRoom) { lastRoom = st.room; roomT = Date.now(); if (shots) await page.screenshot({ path: `${shots}/${st.room}.png` }); }

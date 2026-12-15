@@ -1,12 +1,23 @@
-/* Title screen: dusk palace vista, drifting ash, logo, menu (new game / continue / settings / controls). */
+/* Title screen: dusk palace vista, drifting ash, logo, menu (new game / continue / settings / controls).
+   Once cycle 1 is cleared (BC.isCleared1, js/view/cinema.js) "새 게임" becomes two entries: "1회차 · 에른의 성전"
+   (a new game as before) and "2회차 · 세인의 성전", which calls BC.startCycle2(title). Cycle 2 replaces that hook;
+   until then it shows a short "준비 중" card. A hook that starts a game can use title.buildConfirm(go) (asks before
+   an existing save is overwritten) and title.go({ room, fresh: true }) after setting BC.state (state.cycle = 2). */
 'use strict';
 (function (root) {
   const BC = root.BC;
   const VW = BC.VW, VH = BC.VH;
   const C = () => BC.UI_COL;
+  const L1 = '1회차 · 에른의 성전', L2 = '2회차 · 세인의 성전';
+
+  // placeholder until cycle 2 exists (the cycle-2 files assign their own BC.startCycle2)
+  BC.startCycle2 = BC.startCycle2 || function (title) { title.showCard(L2 + ' — 준비 중', 2600, () => title.buildMain(L2)); };
 
   class TitleScene extends Phaser.Scene {
     constructor() { super('Title'); }
+    // { cleared: 1 } after the credits: the cursor starts on 2회차 (taken out of the scene's data, which Phaser keeps
+    // for a later start without data)
+    init(data) { this.opts = Object.assign({}, data || {}); if (data) delete data.cleared; }
 
     create() {
       BC.input = BC.input || new BC.Input();
@@ -38,7 +49,7 @@
       this.ver = this.add.bitmapText(VW - 6, VH - 4, 'galmuri9', 'v0.2', 12).setOrigin(1, 1).setTint(0x8a8070).setAlpha(0.7);
       this.focusNote = this.add.bitmapText(VW / 2, VH - 16, 'galmuri9', '화면을 클릭해서 시작', 12).setOrigin(0.5).setTint(0xf2ecdc).setVisible(false);
       this.input.on('pointerdown', () => { if (root.focus) try { root.focus(); } catch (e) { } });
-      this.buildMain();
+      this.buildMain(this.opts.cleared && BC.isCleared1 && BC.isCleared1() ? L2 : null);
       BC.audio.music('title', { fade: 0.8, fadeIn: 2.5 });
       this.cameras.main.fadeIn(900, 0, 0, 0);
     }
@@ -60,36 +71,63 @@
       if (this.menu) { this.menu.destroy(); this.menu = null; }
       if (this.page) { this.page.destroy(); this.page = null; }
       if (this.prompt) { this.prompt.destroy(); this.prompt = null; }
+      if (this.card) { this.card.destroy(); this.card = null; }
     }
-    buildMain() {
+    // focus: the label of the item the cursor starts on (default: 이어하기 when there is a save)
+    buildMain(focus) {
       this.clearMenus();
-      const has = BC.hasSave();
-      const items = [
+      const has = BC.hasSave(), two = !!(BC.isCleared1 && BC.isCleared1());
+      const items = (two ? [
+        { label: L1, on: () => has ? this.buildConfirm() : this.startNew() },
+        { label: L2, on: () => BC.startCycle2(this) },
+      ] : [
         { label: '새 게임', on: () => has ? this.buildConfirm() : this.startNew() },
+      ]).concat([
         { label: '이어하기', disabled: !has, on: () => this.continueGame() },
         { label: '설정', on: () => this.buildSettings() },
         { label: '조작법', on: () => this.showControls() },
-      ];
-      this.menu = new BC.Menu(this, items, { y: 150, gap: 19, depth: 50 });
-      if (has) this.menu.i = 1;
+      ]);
+      this.menu = new BC.Menu(this, items, { y: two ? 142 : 150, gap: 19, depth: 50 });
+      const at = l => items.findIndex(it => it.label === l && !it.disabled);
+      const k = at(focus || (has ? '이어하기' : ''));
+      if (k >= 0) this.menu.i = k;
       this.mode = 'main';
     }
-    buildConfirm() {
+    // go: what "처음부터 시작" does after the save is deleted (default: a new cycle-1 game)
+    buildConfirm(go) {
       this.clearMenus();
       this.prompt = this.add.bitmapText(VW / 2, 146, 'galmuri9', '저장된 여정을 지우고 처음부터 시작할까요?', 12).setOrigin(0.5).setTint(0xf2ecdc).setDepth(50);
       this.menu = new BC.Menu(this, [
-        { label: '처음부터 시작', on: () => { BC.deleteSave(); this.startNew(); } },
+        { label: '처음부터 시작', on: () => { BC.deleteSave(); if (go) go(); else this.startNew(); } },
         { label: '취소', on: () => this.buildMain() },
       ], { y: 172, gap: 19, depth: 50 });
       this.menu.i = 1;
       this.mode = 'confirm';
+    }
+    // a short framed card in place of the menu (any key closes it after a moment), then `then`
+    showCard(text, ms, then) {
+      this.clearMenus();
+      const w = 300, h = 40, x = Math.round((VW - w) / 2), y = 160;
+      const c = this.card = this.add.container(0, 0).setDepth(60);
+      const g = this.add.graphics(); BC.drawFrame(g, x, y, w, h, 0.92); c.add(g);
+      c.add(this.add.bitmapText(VW / 2, y + h / 2, 'galmuri11', text, 16).setOrigin(0.5).setTint(0xf2ecdc));
+      c.setAlpha(0);
+      this.cardT = 0; this.cardMs = ms || 2600; this.cardThen = then || (() => this.buildMain());
+      this.mode = 'card';
+    }
+    updateCard(delta) {
+      this.cardT += delta;
+      const key = BC.input.ui('ok') || BC.input.ui('back') || BC.input.ui('menu');
+      if (key && this.cardT > 500 && this.cardT < this.cardMs - 300) this.cardT = this.cardMs - 300;
+      if (this.card) this.card.setAlpha(Math.min(1, this.cardT / 250, Math.max(0, (this.cardMs - this.cardT) / 300)));
+      if (this.cardT >= this.cardMs) { const f = this.cardThen; this.cardThen = null; if (this.card) { this.card.destroy(); this.card = null; } if (f) f(); }
     }
     buildSettings() {
       this.clearMenus();
       this.menu = new BC.Menu(this, [
         { label: '음악', kind: 'volume', key: 'music' },
         { label: '효과음', kind: 'volume', key: 'sfx' },
-        { label: '돌아가기', on: () => this.buildMain() },
+        { label: '돌아가기', on: () => this.buildMain('설정') },
       ], { y: 156, gap: 19, depth: 50 });
       this.prompt = this.add.bitmapText(VW / 2, VH - 30, 'galmuri9', '← → 로 조절', 12).setOrigin(0.5).setTint(0x8a8070).setDepth(50);
       this.mode = 'settings';
@@ -134,15 +172,17 @@
       const unfocused = typeof document !== 'undefined' && document.hasFocus && !document.hasFocus();
       this.focusNote.setVisible(unfocused && Math.floor(this.t / 600) % 2 === 0);
       if (this.leaving) return;
+      if (this.mode === 'card') { this.updateCard(delta); return; }
       const menuP = BC.input.ui('menu');
       if (this.mode === 'controls') {
-        if (BC.input.ui('back') || BC.input.ui('ok') || menuP) { BC.audio.ui('back'); this.buildMain(); this.menu.i = 3; }
+        if (BC.input.ui('back') || BC.input.ui('ok') || menuP) { BC.audio.ui('back'); this.buildMain('조작법'); }
         return;
       }
-      if (menuP && this.mode !== 'main') { BC.audio.ui('back'); const was = this.mode; this.buildMain(); if (was === 'settings') this.menu.i = 2; return; }
+      const back = () => { BC.audio.ui('back'); this.buildMain(this.mode === 'settings' ? '설정' : null); };
+      if (menuP && this.mode !== 'main') { back(); return; }
       if (this.menu) {
         const r = this.menu.update(delta);
-        if (r === 'back' && this.mode !== 'main') { BC.audio.ui('back'); const was = this.mode; this.buildMain(); if (was === 'settings') this.menu.i = 2; }
+        if (r === 'back' && this.mode !== 'main') back();
       }
     }
     drawAsh() {
