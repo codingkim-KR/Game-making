@@ -193,7 +193,7 @@
     return [
       { who: N, say: W.name + ' — ' + W.desc },
       { do: w => C1.setForm(w, f) },
-      { who: N, say: '에른은 ' + W.name + '을 집어 들었다. ' + FEEL[f] },
+      { who: N, say: (BC.heroName ? BC.heroName(st) : '에른') + '은 ' + W.name + '을 집어 들었다. ' + FEEL[f] },
       first ? { do: w => C1.hint(w, 'form') } : null,
     ].filter(Boolean);
   };
@@ -481,6 +481,11 @@
     ctx && ctx.knotX != null ? { walk: 'player', to: ctx.knotX - 12, speed: 0.9 } : null,
     { anim: 'player', name: 'kneel', wait: 700 },
     { do: w => { const k = w.findTag('knot'); if (k) w.take(k); } },
+    { do: w => {   // the knot (spawned without a tag) and his house crest: chapter 7's Garrick knows both
+      const k = w.ents.find(e => e.pickup && !e.dead && e.item === 'raul_knot'); if (k) w.take(k);
+      const pr = w.game.prog; pr.items = pr.items || {};
+      if (!pr.items.raul_crest) { pr.items.raul_crest = 1; w.event('pickup', { item: 'raul_crest', amount: 1, x: w.player.b.x, y: w.player.b.y - 30, name: '라울의 가문 문장' }); }
+    } },
     { wait: 500 },
     { who: '에른', say: '...방금 그 자세. 왕국 기사들의 경례였어.' },
     { who: '에른', say: '어디서 배운 거지?' },

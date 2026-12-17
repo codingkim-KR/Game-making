@@ -611,7 +611,7 @@
       if (!g.flags.spar_won) { g.prog.exp = (g.prog.exp || 0) + (this.def.exp || 0); BC.checkLevel && BC.checkLevel(this.world); }
       g.flags.spar_won = true;
       this.world.lock = null;
-      this.world.startStory('c1_spar_win', { boss: this });
+      this.world.startStory(this.def.winStory || 'c1_spar_win', { boss: this });
     }
     s_yield() { this.b.vx = approach(this.b.vx, 0, 0.3); }
     s_stop() { this.b.vx = approach(this.b.vx, 0, 0.3); this.play('idle', true); }
@@ -619,7 +619,7 @@
       this.atk = null; this.tele = 0; this.armor = false;
       this.setState('stop', 'idle');
       this.world.event('yield', { who: this.p, x: this.p.b.x, y: this.p.b.y - 30, lost: true });
-      this.world.startStory('c1_spar_lose', { boss: this });
+      this.world.startStory(this.def.loseStory || 'c1_spar_lose', { boss: this });
     }
     // called by the lose scene: both back to their marks, full health, fight again
     resetSpar() {

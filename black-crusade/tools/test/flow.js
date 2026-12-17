@@ -6,8 +6,8 @@
 //   node tools/test/flow.js [--turbo 4] [--until room] [--shots dir] [--chapter N] [--from room] [--level N]
 //   needs the dev server on http://127.0.0.1:8765
 // --chapter N starts at chapter N with the state a finished chapter N-1 leaves (START below, or the
-// `start` export of tools/test/routes/cN.js: { room, entry, level, forms, skills, lineage, flags: [...] }).
-// The run ends when the game is back at the title (a chapter end), at --until room, or after 25 min.
+// `start` export of tools/test/routes/cN.js: { room, entry, level, forms, skills, lineage, items: {}, flags: [...] }).
+// The run ends when the game is back at the title (a chapter end), at --until room, or after 25 min (--minutes N).
 const { chromium } = require('playwright');
 const fs = require('fs');
 const args = process.argv.slice(2);
@@ -26,7 +26,7 @@ const START = {
 // what each room needs before its exit (in order). Step options: when: flag (only once it is set),
 // unless: flag (skipped once it is set). Steps: {act:'rack'} {talk: tag} {fight: tag, flag} {flag (walk on
 // until set; near: tag = stay by that ent instead)} {flag, wait: true (stand still until set)}
-// {portal: room (walk to that doorway, press W)} {go: door (leave through that door now)}.
+// {portal: room (walk to that doorway, press W)} {go: door (leave through that door now)} {to: [x, y] (a waypoint)}.
 // A talk step is done once the story it starts begins. Exits default to door 2.
 const ROUTE = {
   c1_yard: [{ act: 'rack', form: 'long' }],
@@ -52,7 +52,7 @@ const MENU = { '마레의 대장간': '나가기', '로웬의 수련': '수련�
     const m = require(path.join(dir, f));
     for (const [room, steps] of Object.entries(m.route || {})) ROUTE[room] = (ROUTE[room] || []).concat(steps);
     Object.assign(MENU, m.menu || {});
-    const n = (f.match(/^c(\d+)/) || [])[1];
+    const n = (f.match(/^c(\d+)/) || f.match(/^(s\d+)/) || [])[1];   // c3.js -> '3'; cycle 2: s0.js -> 's0' (--chapter s0)
     if (n && m.start) START[n] = Object.assign({ flags: BASE_FLAGS }, m.start);
   }
 }
@@ -141,9 +141,11 @@ const AUTOPILOT = function (ROUTE, MENU) {
     else A.stuck++;
     if (A.stuck > 90 * (BC.turbo || 1)) {
       const k = Math.min(A.node + 1, A.path.length - 1), c = A.path[k];
+      if (typeof log === 'function') log('assist from ' + Math.round(p.b.x / T) + ',' + Math.round(p.b.y / T) + ' ' + p.state + (p.b.ground ? ' ground' : ' air'));
       p.b.x = c[0] * T + T / 2; p.b.y = c[1] * T; p.b.vx = 0; p.b.vy = 0;
       A.node = k; A.stuck = 0; A.bestProg = null;
       A.assists[room.id] = (A.assists[room.id] || 0) + 1;
+      if (typeof log === 'function') log('assist at ' + Math.round(c[0]) + ',' + Math.round(c[1]));
     }
     const last = A.path[A.path.length - 1];
     return A.node >= A.path.length - 1 && Math.abs(last[0] * T + T / 2 - p.b.x) < 12 && Math.abs(last[1] * T - p.b.y) < 24;
@@ -214,6 +216,10 @@ const AUTOPILOT = function (ROUTE, MENU) {
         return;
       }
       if (st) {
+        if (st.to) {   // {to: [x, y]}: walk to that standing cell first (a waypoint where the rough path would drop through a solid floor)
+          if (walkTo(w, p, st.to[0], st.to[1])) { log('at ' + st.to); A.step++; A.path = null; }
+          return;
+        }
         if (st.strike) {   // {strike: tag, flag}: a bell (any struck mechanism): stand beside it, face it, swing until the flag is set
           if (w.game.flags[st.flag]) { log('rang ' + st.strike); A.step++; A.path = null; return; }
           const e = w.findTag(st.strike);
@@ -234,7 +240,7 @@ const AUTOPILOT = function (ROUTE, MENU) {
           const on = p.b.mover === L.m, N = L.pts.length - 1, lx = (L.m.x0 + L.m.x1) / 2;
           if (on && L.s === N && !L.moving) { log('rode ' + st.ride); A.step++; A.path = null; return; }
           if (on) { releaseAll(); A.stuck = 0; A.bestProg = null; return; }
-          if (L.s === 0 && p.b.ground && Math.abs(p.b.y - L.m.top) < 4 && Math.abs(lx - p.b.x) < 48) { hold('r', lx > p.b.x + 4); hold('l', lx < p.b.x - 4); return; }
+          if (L.s === 0 && p.b.ground && Math.abs(p.b.y - L.m.top) < 4 && Math.abs(lx - p.b.x) < Math.max(48, (L.m.x1 - L.m.x0) / 2 + 40)) { hold('r', lx > p.b.x + 4); hold('l', lx < p.b.x - 4); return; }
           if (L.s !== 0) { releaseAll(); return; }   // away or coming back: wait for it
           walkTo(w, p, Math.floor(lx / T), Math.round(L.m.top / T));
           return;
@@ -252,7 +258,7 @@ const AUTOPILOT = function (ROUTE, MENU) {
           if (w.game.flags[st.flag]) { log('won ' + st.fight); A.step++; A.path = null; return; }
           const b = w.findTag(st.fight);
           if (!b || b.state === 'dormant') {   // walk in until the arena trigger starts it
-            const d = door(w.room, 2); walkTo(w, p, d[0], d[1]); return;
+            const d = door(w.room, 2) || [w.room.w - 3, w.room.h - 5]; walkTo(w, p, d[0], d[1]); return;
           }
           const dx = b.b.x - p.b.x, reach = b.b.w / 2 + 22;
           hold('r', dx > reach * 0.8); hold('l', dx < -reach * 0.8);
@@ -292,6 +298,8 @@ const AUTOPILOT = function (ROUTE, MENU) {
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   await page.addInitScript(u => { window.__until = u; }, until);
+  // cinema shots and credits call window.__snap(name) (js/view/cinema.js): saved as <shots>/<name>.png
+  if (shots) await page.exposeFunction('__snap', name => page.screenshot({ path: `${shots}/${name}.png` }).catch(() => {}));
   await page.goto('http://127.0.0.1:8765/index.html?nosave');
   await page.waitForTimeout(2500);
   await page.mouse.click(480, 270);
@@ -315,6 +323,9 @@ const AUTOPILOT = function (ROUTE, MENU) {
       if (st0.coin != null) pr.coin = st0.coin;
       if (st0.upgrade != null) pr.upgrade = st0.upgrade;
       if (st0.chapter != null) s.chapter = st0.chapter;
+      if (st0.cycle) s.cycle = st0.cycle;      // cycle 2 presets: { cycle: 2, hero: 'sein' }
+      if (st0.hero) pr.hero = st0.hero;
+      if (st0.items) pr.items = Object.assign(pr.items || {}, st0.items);   // key items, e.g. { raul_knot: 1 }
       return s;
     };
     try { BC.test.newGame(st0.room); } finally { BC.newState = mk; }
@@ -323,12 +334,12 @@ const AUTOPILOT = function (ROUTE, MENU) {
   await page.evaluate(`(${AUTOPILOT.toString()})(${JSON.stringify(ROUTE)}, ${JSON.stringify(MENU)})`);
   const t0 = Date.now();
   let lastLog = 0, lastRoom = null, roomT = Date.now();
-  while (Date.now() - t0 < 25 * 60 * 1000) {
+  while (Date.now() - t0 < (+(opt('minutes') || 25)) * 60 * 1000) {
     await page.waitForTimeout(1000);
     const st = await page.evaluate(() => { const A = window.__auto; return A ? { log: A.log, done: A.done, err: A.err, room: A.room, assists: A.assists, title: window.__BC.test.scene().indexOf('Title') >= 0, chapter: window.__BC.state.chapter } : null; });
     if (!st) continue;
-    if (st.title && Date.now() - t0 > 15000) { for (const l of st.log.slice(lastLog)) console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + 's ' + l); console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + 's back at the title (chapter ' + st.chapter + ' end)'); break; }
-    for (const l of st.log.slice(lastLog)) console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + 's ' + l);
+    if (st.title && Date.now() - t0 > 15000) { for (const l of st.log.slice(lastLog)) console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + 's ' + l); console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + 's back at the title (chapter ' + st.chapter + ' end)'); if (shots) { await page.waitForTimeout(3000); await page.screenshot({ path: `${shots}/title_end.png` }); } break; }
+    for (const l of st.log.slice(lastLog)) { console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + 's ' + l); if (shots && /assist from/.test(l)) await page.screenshot({ path: `${shots}/assist_${st.room}_${lastLog}.png` }); }
     lastLog = st.log.length;
     if (st.room !== lastRoom) { lastRoom = st.room; roomT = Date.now(); if (shots) await page.screenshot({ path: `${shots}/${st.room}.png` }); }
     if (st.err) { console.log('AUTOPILOT ERROR', st.err); break; }

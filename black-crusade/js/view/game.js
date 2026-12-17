@@ -190,6 +190,7 @@
       const depth = pr.depth != null ? pr.depth : layer === 'front' ? 20 : layer === 'far' ? 2 : 4;
       const im = this.add.image(x, y, kit, pr.k).setOrigin(0.5, 1).setDepth(depth);
       if (pr.flip) im.setFlipX(true);
+      if (pr.flipY) im.setFlipY(true);   // hung upside down (chapter 8's mirrored palace)
       if (pr.alpha != null) im.setAlpha(pr.alpha);
       if (layer === 'front') im.setTint(pr.tint != null ? pr.tint : 0x8a8494);
       else if (pr.tint != null) im.setTint(pr.tint);
